@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "source_frames": {
+    "copyright": 300,
+    "title": 650
+  },
+  "source_stable_frames": 20,
+  "anchor_frames": 650,
+  "hold_frames": 600,
+  "nes_colors": [
+    57,
+    39,
+    28,
+    15
+  ],
+  "copyright_gap_tolerance_frames": 4
+}

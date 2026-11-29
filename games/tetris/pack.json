@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "tetris",
+  "status": "experimental-startup-and-gameplay-pilots",
+  "source": {
+    "model": "DMG",
+    "sha256": "0d6535aef23969c7e5af2b077acaddb4a445b3d0df7bf34c8acef07b51b015c3",
+    "bytes": 32768
+  },
+  "target": {
+    "region": "NTSC",
+    "mapper": 0,
+    "prg_bytes": 32768,
+    "chr_rom_bytes": 8192,
+    "cartridge_ram_bytes": 0
+  },
+  "viewport": {
+    "x": 48,
+    "y": 32,
+    "width": 160,
+    "height": 144
+  },
+  "requirements": "requirements.json",
+  "stub": "tetris.asm",
+  "interface": "interface.json",
+  "interface_instructions": "INTERFACE.md",
+  "reset_policy": "Conservative initialization contract: Reset may retain rendering; software must disable it before VRAM writes, even when the emulator clears PPUMASK."
+}

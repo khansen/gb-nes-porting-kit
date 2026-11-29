@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "public_packs": {
+    "tetris": {
+      "stubs": {
+        "games/tetris/tetris.asm": "6c78badf22a19e68dbf0df36179e76c25e9289118ddde5e8052efcf6e2e0107f"
+      }
+    }
+  },
+  "root_stubs": {}
+}

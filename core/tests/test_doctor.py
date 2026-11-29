@@ -1,0 +1,119 @@
+"""Dependency diagnostics must fail clearly without launching emulators."""
+import contextlib
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import doctor
+
+
+class DoctorTests(unittest.TestCase):
+    def test_optional_dependencies_do_not_block_tools_but_block_acceptance(self):
+        checks = [doctor.Check(doctor.BUILD, 'assembler', 'OK', '/tools/xasm'),
+                  doctor.Check(doctor.ACCEPTANCE, 'emulator', 'MISSING', 'set its path'),
+                  doctor.Check(doctor.SOURCE, 'compiler', 'MISSING', 'optional build')]
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(doctor.report(checks, 'tools'), 0)
+            self.assertEqual(doctor.report(checks, 'acceptance'), 1)
+            checks[0].status = 'MISSING'
+            self.assertEqual(doctor.report(checks, 'tools'), 1)
+            checks[0].status = checks[1].status = 'OK'
+            self.assertEqual(doctor.report(checks, 'acceptance'), 0)
+
+    def test_fceux_presence_check_never_launches_it_or_falls_back_from_override(self):
+        with patch('doctor.shutil.which', return_value='/custom/fceux') as which, \
+                patch('doctor.subprocess.run') as run:
+            result = doctor.tool(doctor.ACCEPTANCE, 'FCEUX', '/custom/fceux', 'hint', version=False)
+            self.assertEqual(result.status, 'OK')
+            which.assert_called_once_with('/custom/fceux')
+            run.assert_not_called()
+        with patch('doctor.shutil.which', return_value=None) as which:
+            result = doctor.tool(doctor.ACCEPTANCE, 'FCEUX', '/missing/fceux', 'hint', version=False)
+            self.assertEqual(result.status, 'MISSING')
+            which.assert_called_once_with('/missing/fceux')
+
+    def test_version_probe_has_a_deadline_and_does_not_report_errors_as_versions(self):
+        for response in (subprocess.CompletedProcess([], 1, '', 'bad option'),
+                         subprocess.TimeoutExpired('tool', 5), OSError('cannot execute')):
+            kwargs = {'side_effect': response} if isinstance(response, Exception) else {'return_value': response}
+            with patch('doctor.shutil.which', return_value='/tools/xasm'), \
+                    patch('doctor.subprocess.run', **kwargs) as run:
+                result = doctor.tool(doctor.BUILD, 'assembler', 'custom-xasm', 'install xasm')
+                self.assertEqual(result.status, 'ERROR')
+                self.assertEqual(run.call_args.kwargs['timeout'], 5)
+                self.assertEqual(run.call_args.args[0], ['/tools/xasm', '--version'])
+
+    def test_library_probe_is_bounded_and_propagates_missing_exports(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)/'library.so'
+            self.assertEqual(doctor.library_check(path).status, 'MISSING')
+            path.write_bytes(b'fixture')
+            for response, expected in (
+                    (subprocess.CompletedProcess([], 0, 'exports available', ''), 'OK'),
+                    (subprocess.CompletedProcess([], 1, '', 'missing GB_alloc'), 'ERROR'),
+                    (subprocess.TimeoutExpired('library', 15), 'ERROR')):
+                kwargs = {'side_effect': response} if isinstance(response, Exception) else {'return_value': response}
+                with patch('doctor.subprocess.run', **kwargs) as run:
+                    result = doctor.library_check(path)
+                    self.assertEqual(result.status, expected)
+                    self.assertEqual(run.call_args.kwargs['timeout'], 15)
+                    self.assertIn(str(path), run.call_args.args[0])
+                    if expected == 'OK':
+                        self.assertIn('runtime compatibility unchecked', result.detail)
+
+    def test_selected_pack_controls_rom_identity_without_a_git_checkout(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            game = root/'games/example'
+            game.mkdir(parents=True)
+            good = b'original-input'
+            (game/'pack.json').write_text(json.dumps({'source': {
+                'bytes': len(good), 'sha256': hashlib.sha256(good).hexdigest()}}))
+            rom = root/'original.gb'
+            with patch.dict(os.environ, {'GB_ROM': str(rom)}):
+                for data, expected in ((good, 'OK'), (b'short', 'ERROR'), (b'x'*len(good), 'ERROR')):
+                    rom.write_bytes(data)
+                    self.assertEqual(doctor.original_check(root, 'example').status, expected)
+                rom.unlink()
+                self.assertEqual(doctor.original_check(root, 'example').status, 'ERROR')
+            with self.assertRaises(ValueError):
+                doctor.original_check(root, '../example')
+            with self.assertRaises(ValueError):
+                doctor.original_check(root, 'absent')
+            self.assertEqual(doctor.original_check(root, None).status, 'MISSING')
+
+    def test_collect_uses_custom_paths_and_marks_compilers_optional(self):
+        with tempfile.TemporaryDirectory() as temp:
+            boot = Path(temp)/'dmg.bin'; boot.write_bytes(b'boot')
+            library = Path(temp)/'lib.so'
+            def found(group, name, executable, hint, **kwargs):
+                return doctor.Check(group, name, 'OK', executable)
+            with patch.dict(os.environ, {'FCEUX_BIN': '/custom/emulator', 'SAMEBOY_LIB': str(library),
+                                         'SAMEBOY_BOOT': str(boot)}), \
+                    patch('doctor.tool', side_effect=found) as tool, \
+                    patch('doctor.library_check', return_value=doctor.Check(doctor.ACCEPTANCE, 'library', 'OK', 'exports')) as lib:
+                checks = doctor.collect(game=None, xasm='/custom/assembler')
+                lib.assert_called_once_with(library.resolve())
+                self.assertIn('/custom/assembler', [c.detail for c in checks])
+                self.assertIn('/custom/emulator', [c.detail for c in checks])
+                self.assertEqual(next(c for c in checks if c.name == 'DMG boot ROM').status, 'OK')
+                self.assertTrue(all(not c.required('acceptance') for c in checks if c.group == doctor.SOURCE))
+                fceux = next(c for c in tool.call_args_list if c.args[1] == 'FCEUX')
+                self.assertFalse(fceux.kwargs['version'])
+
+    def test_acceptance_requires_explicit_game_without_running_probes(self):
+        with patch('doctor.collect') as collect, contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as error:
+                doctor.main(['--scope', 'acceptance'])
+            self.assertEqual(error.exception.code, 2)
+            collect.assert_not_called()
+
+
+if __name__ == '__main__':
+    unittest.main()

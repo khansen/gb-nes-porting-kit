@@ -1,0 +1,9 @@
+{
+  "id": "hardware/0",
+  "status": "experimental-startup-only",
+  "binding_keys": ["interface", "pack", "rom", "sha256"],
+  "implementation_symbols": [],
+  "target_profile": "NTSC NROM-32 with 8 KiB CHR-ROM and no cartridge RAM",
+  "observations": ["CPU hardware bus accesses", "rendered palette-index pixels"],
+  "setup": ["controller input", "power-on", "console Reset", "hardware RAM/VRAM poisoning before Reset"]
+}

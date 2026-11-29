@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "description": "Plain geometric placeholder bezel; no lettering or logos",
+  "canvas": [256, 240],
+  "viewport": [48, 32, 160, 144],
+  "palette": ["$0F", "$00", "$20", "$10"],
+  "body_index": 3,
+  "rectangles": [
+    {"bounds": [40, 24, 216, 184], "index": 1},
+    {"bounds": [42, 26, 214, 182], "index": 2},
+    {"bounds": [44, 28, 212, 180], "index": 0}
+  ]
+}

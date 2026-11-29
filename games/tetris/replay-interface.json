@@ -1,0 +1,22 @@
+{
+  "id": "tetris-replay/0",
+  "status": "experimental-bounded-gameplay",
+  "binding_keys": ["interface", "pack", "rom", "sha256", "events"],
+  "pieces": ["I", "O", "T", "J", "L", "S", "Z"],
+  "events": {
+    "piece_choice": {
+      "binding": "pc",
+      "input": "CPU A: canonical accepted next piece",
+      "override": "CPU A only, canonical replacement",
+      "semantics": "One accepted random piece choice, after retries, before it enters the preview pipeline; no event per rejected draw."
+    },
+    "play_update": {
+      "binding": "pc",
+      "input": "none",
+      "override": "none",
+      "semantics": "Entry to an accepted normal gameplay update after controller sampling, including paused and line-clear updates; excludes scene loading."
+    }
+  },
+  "scenario_api": "none",
+  "logical_frame_resynchronization": "initial anchor only"
+}

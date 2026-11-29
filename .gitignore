@@ -1,0 +1,15 @@
+/build/
+/references/
+__pycache__/
+*.pyc
+.DS_Store
+
+*_REVIEW.md
+*-review.md
+REVIEW.md
+REPORT.md
+FOLLOWUP.md
+
+/games/*/reference/
+/games/*/build/
+/games/*/assets/generated/

@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+root=$(git rev-parse --show-toplevel)
+exec python3 -B "$root/core/tools/check_reference_boundary.py" --repo "$root" --push "$1" "$2"

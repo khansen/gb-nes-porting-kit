@@ -1,0 +1,578 @@
+{
+  "schema": 1,
+  "game": "tetris",
+  "scope": "Behavioral requirements and public test coverage; not whole-game certification.",
+  "requirements": [
+    {
+      "id": "B01",
+      "requirement": "Verify the exact input ROM and require an explicit path",
+      "category": "build",
+      "observation": "Full source-ROM digest and CLI/build failure on a different or absent input",
+      "setup": "Correct, wrong and absent original ROM inputs",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "B02",
+      "requirement": "Extract original artwork, maps, text, music and procedural asset operands",
+      "category": "build",
+      "observation": "Asset provenance and independent original-CPU pixels/audio; review any data reconstructed by a model",
+      "setup": "Extract twice from the pinned ROM",
+      "interface_needs": [
+        "asset_manifest"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "B03",
+      "requirement": "Require complete verified assets before building a game",
+      "category": "build",
+      "observation": "Missing, stale and interrupted extraction must fail a build, including parallel or up-to-date builds",
+      "setup": "Disposable extracted trees and independent build invocation",
+      "interface_needs": [
+        "asset_manifest"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "B04",
+      "requirement": "Honor the declared NES cartridge and vector contract",
+      "category": "build",
+      "observation": "Header, image length, mapper, reset and interrupt vectors",
+      "setup": "Inspect the built ROM and boot it",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "B05",
+      "requirement": "Use NES internal RAM without cartridge work RAM",
+      "category": "hardware",
+      "observation": "No cartridge-RAM accesses in required runs; source/allocation review supplements observed paths",
+      "setup": "Startup, gameplay, scores and endings",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "B06",
+      "requirement": "Provide resolved public event bindings and isolate test inputs",
+      "category": "build",
+      "observation": "Binding validation rejects stale/ambiguous identities; test runs leave input artifacts unchanged",
+      "setup": "Invalid exports and disposable emulator runs",
+      "interface_needs": [],
+      "status": "partial",
+      "public_checks": [
+        "games/tetris/tests/startup.lua",
+        "games/tetris/tests/test_hardware_interface.py",
+        "games/tetris/tests/test_startup_pilot.py",
+        "games/tetris/tests/gameplay.lua",
+        "games/tetris/tests/test_gameplay_pilot.py"
+      ],
+      "coverage_limit": "Startup and experimental replay bindings only; no stable whole-game interface."
+    },
+    {
+      "id": "B07",
+      "requirement": "Publish complete, destination-correct video updates",
+      "category": "behavior",
+      "observation": "Destination pixels and neighboring pixels remain correct across updates and loads",
+      "setup": "Screen changes, board edits and overlays",
+      "interface_needs": [
+        "logical_update"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "B08",
+      "requirement": "Make generated artifacts reproducible from declared inputs",
+      "category": "build",
+      "observation": "Rebuilding from the same verified inputs and tool versions reproduces generated artifacts; output formats are implementation choices",
+      "setup": "Regenerate artifacts independently and compare their identities",
+      "interface_needs": [
+        "asset_manifest"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "B09",
+      "requirement": "Keep extracted screen assets out of public source",
+      "category": "evidence",
+      "observation": "Public source contains no extracted screen payloads; private sharing, snapshots and compression are implementation choices within the cartridge limits",
+      "setup": "Inspect the exact outgoing source tree",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "B10",
+      "requirement": "Initialize independently of power-on RAM contents",
+      "category": "hardware",
+      "observation": "Identical visible startup and input behavior after varied RAM initialization",
+      "setup": "Cold boot patterns and console reset",
+      "interface_needs": [],
+      "status": "partial",
+      "public_checks": [
+        "games/tetris/tests/startup.lua"
+      ],
+      "coverage_limit": "Cold startup and console Reset only; later game paths are not yet covered publicly."
+    },
+    {
+      "id": "B11",
+      "requirement": "Fit the declared ROM/RAM budget and meet observable deadlines",
+      "category": "hardware",
+      "observation": "Image capacity, runtime memory bounds, frame progress and complete video updates",
+      "setup": "Representative heavy scenarios and bounded-delay controls",
+      "interface_needs": [
+        "logical_update"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "V01",
+      "requirement": "Preserve source pixels and the authored bezel",
+      "category": "behavior",
+      "observation": "Whole rendered frames match the original LCD under the declared palette mapping plus authored frame",
+      "setup": "Controller-driven screen routes",
+      "interface_needs": [
+        "logical_update"
+      ],
+      "status": "partial",
+      "public_checks": [
+        "games/tetris/tests/startup.lua",
+        "games/tetris/tests/test_hardware_interface.py",
+        "games/tetris/tests/test_startup_pilot.py",
+        "games/tetris/tests/gameplay.lua",
+        "games/tetris/tests/test_gameplay_pilot.py"
+      ],
+      "coverage_limit": "Startup plus bounded Type-A replay frames; pause/lock and line-clear presentation differences are reported, not tolerated."
+    },
+    {
+      "id": "V02",
+      "requirement": "Preserve object palettes, flips and visible ordering",
+      "category": "behavior",
+      "observation": "Original-CPU output including opaque white and overlapping objects",
+      "setup": "Celebration and overlapping sprite routes",
+      "interface_needs": [
+        "logical_update",
+        "scenario_candidate"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "V03",
+      "requirement": "Preserve falling/preview and spawn-overlap priority",
+      "category": "behavior",
+      "observation": "LCD pixels match captured source top-out overlaps, including visible holes in locked cells",
+      "setup": "Verified overlap replay, with rare setup considered only if needed",
+      "interface_needs": [
+        "piece_choice",
+        "scenario_candidate"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "V04",
+      "requirement": "Respect clipping and sprite/attribute limits",
+      "category": "behavior",
+      "observation": "Hardware-rendered pixels remain within the viewport and match the source; emulator sprite limits remain enabled",
+      "setup": "Edge positions, dense celebrations and rocket poses",
+      "interface_needs": [
+        "logical_update",
+        "scenario_candidate"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "V05",
+      "requirement": "Display complete first-visible scenes",
+      "category": "behavior",
+      "observation": "First visible frame includes the correct HUD, board, palette and objects",
+      "setup": "Every declared transition route",
+      "interface_needs": [
+        "logical_update"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "V06",
+      "requirement": "Respect video timing and bounded loading",
+      "category": "hardware",
+      "observation": "PPU writes occur in permitted hardware windows; blank intervals stay within the transition contract",
+      "setup": "Loads and dynamic updates on both emulator PPU cores",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "V07",
+      "requirement": "Preserve edits and input through delayed publication",
+      "category": "behavior",
+      "observation": "An interrupted/late update eventually appears once, and a pending press is consumed once",
+      "setup": "Externally delayed execution at a documented event",
+      "interface_needs": [
+        "logical_update"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "V08",
+      "requirement": "Check continuous transitions without settling-frame exclusions",
+      "category": "behavior",
+      "observation": "Every physical frame is classified and compared, including held, blank and first-visible frames",
+      "setup": "Verified transition recordings",
+      "interface_needs": [
+        "logical_update"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "G01",
+      "requirement": "Implement single-player A/B and ignore controller two",
+      "category": "behavior",
+      "observation": "Menus stay single-player and controller-two input causes no state or output change",
+      "setup": "Controller-one/two-only and simultaneous input recordings",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "G02",
+      "requirement": "Match menu priorities, repeats, blink and audio requests",
+      "category": "behavior",
+      "observation": "Source frames, input response and emitted audio align through diagonals and simultaneous presses",
+      "setup": "SameBoy-verified menu recordings",
+      "interface_needs": [
+        "logical_update",
+        "audio_tick"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "G03",
+      "requirement": "Match movement, rotation, gravity and soft drop",
+      "category": "behavior",
+      "observation": "Active-piece position, visible board and action sounds agree at each update",
+      "setup": "Deterministic piece choices and controller replay",
+      "interface_needs": [
+        "logical_update",
+        "piece_choice"
+      ],
+      "status": "partial",
+      "public_checks": [
+        "games/tetris/tests/gameplay.lua",
+        "games/tetris/tests/test_gameplay_pilot.py"
+      ],
+      "coverage_limit": "Seven forced-piece Type-A movement/rotation/gravity cases plus a bounded soft-drop replay; no varied long games."
+    },
+    {
+      "id": "G04",
+      "requirement": "Match locking, line clears, compaction, scoring and levels",
+      "category": "behavior",
+      "observation": "Board pixels and displayed counters agree across boundaries",
+      "setup": "Line-clear recordings; saturated counters are scenario candidates",
+      "interface_needs": [
+        "logical_update",
+        "piece_choice",
+        "scenario_candidate"
+      ],
+      "status": "partial",
+      "public_checks": [
+        "games/tetris/tests/gameplay.lua",
+        "games/tetris/tests/test_gameplay_pilot.py"
+      ],
+      "coverage_limit": "Controller-built five-piece row-clear replay compares every visible frame and update cadence, including transient counter and flash changes; no level progression."
+    },
+    {
+      "id": "G05",
+      "requirement": "Produce suitable piece distributions and timing-sensitive sequences",
+      "category": "behavior",
+      "observation": "Unforced piece outcomes show expected distribution and input-timing sensitivity; forced replay is a separate test",
+      "setup": "Large sample of natural choices, replay/divergence controls",
+      "interface_needs": [
+        "piece_choice"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "G06",
+      "requirement": "Match pause, preview toggling and the global reset chord",
+      "category": "behavior",
+      "observation": "Screens, preview and held-input behavior agree through pause/reset",
+      "setup": "Controller-only pause, Select and reset recordings",
+      "interface_needs": [
+        "logical_update"
+      ],
+      "status": "partial",
+      "public_checks": [
+        "games/tetris/tests/gameplay.lua",
+        "games/tetris/tests/test_gameplay_pilot.py"
+      ],
+      "coverage_limit": "Pause and double-Select preview replays compare every visible frame, including counter snapshots, lock/spawn edges, map switches and mixed-piece previews; reset behavior is not covered here. Source map changes during visible scanlines, repeated pauses within one clear animation, and game-over presentation need additional recordings; no tolerance for them is implied by this gate."
+    },
+    {
+      "id": "G07",
+      "requirement": "Match Type-B garbage, target lines, tally and retry",
+      "category": "behavior",
+      "observation": "Initial board, drop delay, displayed tally and return flow agree",
+      "setup": "Every starting height and deterministic garbage choices",
+      "interface_needs": [
+        "logical_update",
+        "garbage_choice",
+        "scenario_candidate"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "G08",
+      "requirement": "Retain up to ten difficulty tables, rank scores and edit names",
+      "category": "behavior",
+      "observation": "Navigate visible tables to verify strict ranking, oldest-allocation eviction and name edits",
+      "setup": "Verified score-producing replays; large histories are scenario candidates",
+      "interface_needs": [
+        "logical_update",
+        "piece_choice",
+        "scenario_candidate"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "G09",
+      "requirement": "Honor cold-reset and software-reset score lifetimes",
+      "category": "behavior",
+      "observation": "Console Reset clears saved tables; chord reset preserves saved/partial names and discards abandoned score",
+      "setup": "Create visible entries, reset and revisit each table",
+      "interface_needs": [
+        "logical_update",
+        "scenario_candidate"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "G10",
+      "requirement": "Match celebration/rocket eligibility and complete sequences",
+      "category": "behavior",
+      "observation": "Source frames, audio, wait duration and menu return agree",
+      "setup": "All thresholds/heights with fresh input during waits",
+      "interface_needs": [
+        "logical_update",
+        "scenario_candidate"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "G11",
+      "requirement": "Match both attract recordings, waits and cancellation",
+      "category": "behavior",
+      "observation": "Source frames and audio agree throughout demos; only the specified input cancels",
+      "setup": "Cold and subsequent title waits, alternating demos",
+      "interface_needs": [
+        "logical_update"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "G12",
+      "requirement": "Preserve native NES update cadence and input edges",
+      "category": "behavior",
+      "observation": "Physical frames and declared consumed updates progress within bounded allowances; presses are not silently lost",
+      "setup": "Normal play and delayed-update cases",
+      "interface_needs": [
+        "logical_update"
+      ],
+      "status": "partial",
+      "public_checks": [
+        "games/tetris/tests/gameplay.lua",
+        "games/tetris/tests/test_gameplay_pilot.py"
+      ],
+      "coverage_limit": "Normal Type-A replay counts accepted updates at a fixed physical-frame offset; delayed publication and lost input remain separate work."
+    },
+    {
+      "id": "G13",
+      "requirement": "Meet frame deadlines under exercised heavy work",
+      "category": "hardware",
+      "observation": "Hardware elapsed time, responsiveness and complete visible frames; internal routine budgets are not part of the public ABI",
+      "setup": "Heavy gameplay, score browsing, audio and transitions",
+      "interface_needs": [
+        "logical_update",
+        "audio_tick"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "G14",
+      "requirement": "Match copyright waits and input acceptance",
+      "category": "behavior",
+      "observation": "Every startup frame and accepted/ignored input agrees with the source contract",
+      "setup": "Cold boot and reset with timed controller input",
+      "interface_needs": [],
+      "status": "partial",
+      "public_checks": [
+        "games/tetris/tests/startup.lua",
+        "games/tetris/tests/test_startup_pilot.py"
+      ],
+      "coverage_limit": "Copyright-to-title wait measured against original CPU with bounded load allowance; early input acceptance remains untested."
+    },
+    {
+      "id": "A01",
+      "requirement": "Match music note timing, loops and global stops",
+      "category": "behavior",
+      "observation": "Original-CPU note windows agree with physical NES channel output",
+      "setup": "All supported songs through loops and endings",
+      "interface_needs": [
+        "audio_tick"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "A02",
+      "requirement": "Map pulse/wave/noise to NES channels without DMC",
+      "category": "hardware",
+      "observation": "Per-channel physical pitch/gating and declared approximations; no DMC activity",
+      "setup": "Song and effect recordings",
+      "interface_needs": [
+        "audio_tick",
+        "audio_choice"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "A03",
+      "requirement": "Apply accepted triangle phrasing and effect ownership",
+      "category": "behavior",
+      "observation": "Physical triangle activity has repeat gaps and Music-B tails, with no lost or stuck notes",
+      "setup": "Music, effects, pause and song restarts",
+      "interface_needs": [
+        "audio_tick"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "A04",
+      "requirement": "Match effect priority, duration, sweeps and release",
+      "category": "behavior",
+      "observation": "Physical output preserves the source effect arbitration and music resumption",
+      "setup": "Reachable gameplay request combinations; abstract effect probe considered if needed",
+      "interface_needs": [
+        "audio_tick",
+        "scenario_candidate"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "A05",
+      "requirement": "Match audio requests at scene transitions",
+      "category": "behavior",
+      "observation": "Physical channel output follows menu/ending/demo transitions without coalesced or dropped requests",
+      "setup": "Controller-driven scene handoffs",
+      "interface_needs": [
+        "audio_tick",
+        "logical_update"
+      ],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "Q01",
+      "requirement": "Use independent expectations and effective fault controls",
+      "category": "evidence",
+      "observation": "Original CPU supplies source expectations; deliberate output/input faults fail the intended comparator",
+      "setup": "Public comparator controls plus private implementation mutations",
+      "interface_needs": [],
+      "status": "partial",
+      "public_checks": [
+        "games/tetris/tests/gameplay.lua",
+        "games/tetris/tests/test_gameplay_pilot.py"
+      ],
+      "coverage_limit": "Original-CPU gameplay pixels with wrong-piece, dropped-rotation and delayed-presentation controls; other behavior remains unimplemented publicly."
+    },
+    {
+      "id": "Q02",
+      "requirement": "Produce bounded reproducible acceptance evidence",
+      "category": "evidence",
+      "observation": "Run identity and input/tool fingerprints match; missing, skipped, stale and leftover results fail",
+      "setup": "Manifest completeness and invocation-isolation controls",
+      "interface_needs": [],
+      "status": "partial",
+      "public_checks": [
+        "games/tetris/tests/gameplay.lua",
+        "games/tetris/tests/test_gameplay_pilot.py",
+        "games/tetris/tests/test_acceptance.py"
+      ],
+      "coverage_limit": "Fresh isolated basic startup/replay gate requires every selected case, both cores and fault controls; whole-game public acceptance remains outside its scope."
+    },
+    {
+      "id": "Q03",
+      "requirement": "Meet source and documentation standards",
+      "category": "source-review",
+      "observation": "Apply the public style standards and semantic review; syntax checks alone are insufficient",
+      "setup": "Review operator sources and docs",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "Q04",
+      "requirement": "Keep implementation, references and generated data private",
+      "category": "evidence",
+      "observation": "Pack/path/stub checks pass; review outgoing content and history for private implementation, references and generated data before publishing",
+      "setup": "Index, archive and disposable-ref tests",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "M01",
+      "requirement": "Validate on a second independent NES emulator",
+      "category": "manual",
+      "observation": "Record separate acceptance evidence; automated counter checks do not substitute",
+      "setup": "Operator-run acceptance",
+      "interface_needs": [],
+      "status": "manual",
+      "public_checks": []
+    },
+    {
+      "id": "M02",
+      "requirement": "Validate on physical NTSC hardware",
+      "category": "manual",
+      "observation": "Record separate acceptance evidence; automated counter checks do not substitute",
+      "setup": "Operator-run acceptance",
+      "interface_needs": [],
+      "status": "manual",
+      "public_checks": []
+    },
+    {
+      "id": "M03",
+      "requirement": "Listen for timbre, phrasing and balance",
+      "category": "manual",
+      "observation": "Record separate acceptance evidence; automated counter checks do not substitute",
+      "setup": "Operator-run acceptance",
+      "interface_needs": [],
+      "status": "manual",
+      "public_checks": []
+    }
+  ]
+}

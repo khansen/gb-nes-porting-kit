@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "id": "tetris-basic/0",
+  "binding": "tetris-replay/0",
+  "scope": "Startup and bounded Type-A controller replays; not whole-game conformance",
+  "cores": [
+    0,
+    1
+  ],
+  "suites": [
+    "startup",
+    "gameplay"
+  ],
+  "replay_cases": [
+    "movement",
+    "pause-lock",
+    "pause-lock-mixed",
+    "line-clear",
+    "line-clear-pause",
+    "lock-pause",
+    "spawn-pause"
+  ],
+  "later_suites": [
+    "menu and transition coverage beyond replay setup",
+    "attract",
+    "Type B",
+    "scores and names",
+    "endings",
+    "randomizer distributions",
+    "audio conformance"
+  ],
+  "diagnostic_cases": [
+    "unpause-lock"
+  ]
+}
