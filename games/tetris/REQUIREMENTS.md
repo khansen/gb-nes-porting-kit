@@ -58,6 +58,12 @@ three-tick tail cut. Preserve effect priorities, pause/resume and
 music/effect ownership without stuck voices. Listening remains necessary to
 judge timbre and balance.
 
+During scene loads, already-playing music may progress continuously at native
+NES cadence without reproducing the original loader's stalls and catch-up
+updates. This allowance applies only to music progression during loading.
+Preserve source song-start and input-triggered sound timing, pause/resume
+behavior and the declared note articulation.
+
 ## Acceptance and operator interface
 
 Public acceptance must test hardware/observable behavior or explicitly

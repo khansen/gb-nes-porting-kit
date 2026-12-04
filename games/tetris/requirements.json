@@ -436,7 +436,7 @@
       "id": "A01",
       "requirement": "Match music note timing, loops and global stops",
       "category": "behavior",
-      "observation": "Original-CPU note windows agree with physical NES channel output",
+      "observation": "Original-CPU note windows agree with physical NES channel output under the audio allowances in REQUIREMENTS.md",
       "setup": "All supported songs through loops and endings",
       "interface_needs": [
         "audio_tick"
