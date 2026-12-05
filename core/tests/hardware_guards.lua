@@ -1,8 +1,12 @@
 -- Hardware-only guard library. No implementation symbols or RAM layout.
--- The caller supplies policy limits and a predicate for intentional fixture
--- suspension. Register hooks through onExecute/onWrite to preserve observers.
+-- The caller supplies policy limits, the pack target's cartridge_ram_bytes and
+-- a predicate for intentional fixture suspension. Register hooks through
+-- onExecute/onWrite to preserve observers. Read hooks are not chained: a caller
+-- read hook on $4017 or on guarded $6000-$7FFF addresses replaces the guard.
 local M={}
 function M.install(check,options)
+ local cartridgeRam=options.cartridge_ram_bytes
+ check(cartridgeRam==0 or cartridgeRam==8192,'guard options need the target cartridge_ram_bytes (0 or 8192)')
  local g={samples=0,dmas=0,minSp=255}
  local control=0
  local nativeExecute,nativeWrite=memory.registerexecute,memory.registerwrite
@@ -77,9 +81,13 @@ function M.install(check,options)
   g.onWrite(at,function() if enabled() then check(false,'runtime stack bound') end end)
  end
  memory.registerread(0x4017,function() check(false,'runtime controller-2 read') end)
- memory.registerread(0x6000,8192,function() check(false,'runtime cartridge RAM read') end)
- for at=0x6000,0x7fff do
-  g.onWrite(at,function() check(false,'runtime cartridge RAM write') end)
+ -- Unless 8 KiB is declared, $6000-$7FFF access fails even if the emulator maps RAM
+ -- there. An invalid declaration also keeps the guard when check does not abort.
+ if cartridgeRam~=8192 then
+  memory.registerread(0x6000,8192,function() check(false,'runtime cartridge RAM read') end)
+  for at=0x6000,0x7fff do
+   g.onWrite(at,function() check(false,'runtime cartridge RAM write') end)
+  end
  end
  return g
 end

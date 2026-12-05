@@ -6,10 +6,10 @@ game-build:
 	$(PYTHON) $(GAME_DIR)/tools/publish_build.py
 
 stub: build/stub/tetris.nes
-build/stub/tetris.nes: $(GAME_DIR)/tetris.asm core/tools/build_stub.py
+build/stub/tetris.nes: $(GAME_DIR)/tetris.asm $(GAME_DIR)/pack.json core/tools/build_stub.py core/tools/nes_target.py
 	mkdir -p build/stub
 	$(XASM) --pure-binary -o build/stub/tetris.payload $(GAME_DIR)/tetris.asm
-	$(PYTHON) core/tools/build_stub.py build/stub/tetris.payload $@
+	$(PYTHON) core/tools/build_stub.py --pack $(GAME_DIR)/pack.json build/stub/tetris.payload $@
 
 acceptance:
 	@test -n "$(BINDING)" || { echo "Set BINDING to the candidate replay JSON; see $(GAME_DIR)/INTERFACE.md. The stub is not a game." >&2; exit 1; }

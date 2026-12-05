@@ -3,29 +3,16 @@ import hashlib
 import json
 from pathlib import Path
 
+from nes_target import check_image
+
 
 def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def validate_rom(path, target):
-    if target != {'region':'NTSC','mapper':0,'prg_bytes':32768,'chr_rom_bytes':8192,'cartridge_ram_bytes':0}:
-        raise ValueError('hardware/0 currently supports only NTSC NROM-32 with CHR-ROM')
     data = Path(path).read_bytes()
-    if len(data) < 16 or data[:4] != b'NES\x1a':
-        raise ValueError('candidate is not an iNES ROM')
-    if data[6] & 0x0e or data[7] or any(data[8:16]):
-        raise ValueError('candidate needs plain iNES: no trainer, battery, four-screen mode or extensions')
-    if data[6] >> 4 != target['mapper']:
-        raise ValueError('candidate mapper does not match the pack')
-    if data[4]*16384 != target['prg_bytes'] or data[5]*8192 != target['chr_rom_bytes']:
-        raise ValueError('candidate PRG/CHR size does not match the pack')
-    if len(data) != 16+target['prg_bytes']+target['chr_rom_bytes']:
-        raise ValueError('candidate has truncated or extra ROM bytes')
-    for offset in (0x7ffa, 0x7ffc, 0x7ffe):
-        vector = int.from_bytes(data[16+offset:18+offset], 'little')
-        if vector < 0x8000:
-            raise ValueError('candidate interrupt/reset vector is outside PRG-ROM')
+    check_image(data, target)
     return data
 
 

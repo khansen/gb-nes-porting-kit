@@ -27,7 +27,7 @@ The ROM path is relative to the binding file; an absolute path also works. The
 harness checks all keys, the digest, iNES header, sizes and interrupt/reset
 vectors before starting an emulator. Any assembler may produce this artifact;
 no symbol file or diagnostic RAM map is required. The supplied stub uses XORcyst.
-The target remains the NTSC NROM profile in `pack.json`.
+The target is the NTSC NROM [profile](../../docs/TARGETS.md) in `pack.json`.
 
 ## Startup pilot
 

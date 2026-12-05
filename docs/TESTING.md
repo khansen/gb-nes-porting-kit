@@ -135,8 +135,10 @@ The commands assume a POSIX shell and its basic file utilities.
 
 `core/tests/hardware_guards.lua` supplies CPU-stack, controller, cartridge-RAM
 and OAM observations for game harnesses. It is a library, not a standalone test
-suite. Callers use the game's declared hardware contract; internal queue layouts,
-DMA page choices and sprite-layer assignments are not generic requirements.
+suite, and no shipped test runs it. Callers pass the pack target's cartridge
+RAM size ([NES targets](TARGETS.md#checks-and-limits)) and use the game's
+declared hardware contract; internal queue layouts, DMA page choices and
+sprite-layer assignments are not generic requirements.
 
 ## SameBoy setup
 

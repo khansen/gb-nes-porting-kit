@@ -64,7 +64,7 @@ def execute(args):
              *[Path(__file__).parent/name for name in
                ('gameplay_pilot.py', 'gameplay_interface.py', 'original_gameplay.py', 'startup_pilot.py')],
              *[ROOT/'core/tools'/name for name in
-               ('check_sameboy.py', 'hardware_interface.py', 'sameboy_input.py', 'sameboy_frames.py', 'rom_input.py', 'fceux_process.py')]]
+               ('check_sameboy.py', 'hardware_interface.py', 'nes_target.py', 'sameboy_input.py', 'sameboy_frames.py', 'rom_input.py', 'fceux_process.py')]]
     fingerprints = {str(path): digest(path) for path in files}
     report = {'schema': 1, 'suite': 'tetris-gameplay-pilot', 'status': 'failed',
               'acceptance': 'experimental bounded replay only', 'inputs_sha256': fingerprints,

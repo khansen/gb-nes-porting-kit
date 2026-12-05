@@ -24,6 +24,7 @@ The [testing guide](docs/TESTING.md#dependency-check) explains game-specific che
 
 - [Workflow](docs/WORKFLOW.md): private implementation and public contributions.
 - [Testing](docs/TESTING.md): how acceptance testing works, host checks and emulator setup.
+- [NES targets](docs/TARGETS.md): supported mappers, sizes and cartridge headers.
 - [Assembly style](docs/ASSEMBLY_STYLE.md): conventions, source examples and PPU streams.
 - [Framework requirements](REQUIREMENTS.md).
 - [Bezel template](docs/BEZEL.md): optional, replaceable border artwork.

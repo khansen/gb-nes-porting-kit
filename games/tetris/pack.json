@@ -12,7 +12,9 @@
     "mapper": 0,
     "prg_bytes": 32768,
     "chr_rom_bytes": 8192,
-    "cartridge_ram_bytes": 0
+    "chr_ram_bytes": 0,
+    "cartridge_ram_bytes": 0,
+    "cartridge_ram_battery": false
   },
   "viewport": {
     "x": 48,

@@ -1,4 +1,5 @@
 """The public stub build validates packaging, not game behavior."""
+import json
 from pathlib import Path
 import tempfile
 from publish_build import publish
@@ -6,21 +7,23 @@ import struct
 import unittest
 from build_stub import package
 
+TARGET=json.loads((Path(__file__).resolve().parents[1]/'pack.json').read_text())['target']
+
 class StubTests(unittest.TestCase):
     def payload(self):
         data=bytearray(40960)
         struct.pack_into('<HHH',data,32762,0x8010,0x8000,0x8011)
         return bytes(data)
     def test_header_and_payload(self):
-        payload=self.payload();rom=package(payload)
+        payload=self.payload();rom=package(payload,TARGET)
         self.assertEqual(rom[:16],bytes.fromhex('4e45531a020100000000000000000000'))
         self.assertEqual(rom[16:],payload)
     def test_wrong_image_size_is_rejected(self):
-        with self.assertRaises(ValueError): package(self.payload()[:-1])
+        with self.assertRaises(ValueError): package(self.payload()[:-1],TARGET)
     def test_each_invalid_interrupt_vector_is_rejected(self):
         for index in range(3):
             data=bytearray(self.payload());struct.pack_into('<H',data,32762+index*2,0x7000)
-            with self.subTest(vector=index),self.assertRaises(ValueError):package(data)
+            with self.subTest(vector=index),self.assertRaises(ValueError):package(data,TARGET)
 
     def test_build_selection_preserves_the_public_output_path(self):
         with tempfile.TemporaryDirectory() as directory:

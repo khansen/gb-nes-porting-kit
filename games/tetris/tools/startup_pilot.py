@@ -83,7 +83,7 @@ def execute(args):
     files=[args.binding.resolve(),rom,source,library,boot,Path(executable),pack_path,policy_path,
            ROOT/'games/tetris/tests/startup.lua',ROOT/'assets/template/bezel.json',
            Path(__file__),*[ROOT/'core/tools'/name for name in
-                            ('check_sameboy.py','hardware_interface.py','sameboy_frames.py','fceux_process.py','sameboy_input.py','rom_input.py')]]
+                            ('check_sameboy.py','hardware_interface.py','nes_target.py','sameboy_frames.py','fceux_process.py','sameboy_input.py','rom_input.py')]]
     fingerprints={str(path):digest(path) for path in files}
     report={'schema':1,'suite':'tetris-startup-pilot','status':'failed',
             'acceptance':'partial: startup only','inputs_sha256':fingerprints,'cores':[],
