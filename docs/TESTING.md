@@ -2,17 +2,111 @@
 
 `make check` runs host tests for the tooling, including publication hooks in
 disposable repositories and source-archive checks. It needs no original ROM
-or emulator. A host-test pass does not establish game correctness.
+or emulator.
 
 [GitHub CI](../.github/workflows/ci.yml) runs the dependency check, host tests
 and game stub builds on Linux and macOS. It builds a verified XORcyst release
 without original ROMs or emulator inputs; it does not run game acceptance.
 
+## How acceptance testing works
+
+Acceptance testing checks whether a candidate NES ROM behaves like the original
+Game Boy game in the situations a game pack defines. The candidate is a black
+box: apart from any semantic events in the pack's interface, the harness needs
+no knowledge of its source, symbols or RAM layout.
+
+```text
+    original ROM                  scenario:                 candidate ROM
+          |                   controller input,                   |
+          |                   semantic choices                    |
+          v                           |                           v
+       SameBoy <----------------------+-----------------------> FCEUX
+  runs the original                                      runs the candidate
+          |                                              |                |
+          v                                              v                v
+expected observations                           actual observations   hardware
+          |                                              |             guards
+          +----------------------> compare <-------------+                |
+                         under the declared contract                      |
+                                      |                                   |
+                                      v                                   v
+                  report: fingerprints, scenarios, fault controls, outcomes
+```
+
+1. **Inputs.** The operator supplies an original ROM and a candidate NES ROM.
+   The harness verifies both identities before starting an emulator.
+2. **Pack contract.** The game pack declares the supported original ROM, target
+   hardware, observable requirements, test interface and each gate's coverage.
+3. **Execution.** SameBoy runs the original game to obtain expected behavior.
+   FCEUX runs the candidate.
+4. **Scenarios.** Both machines receive corresponding controller input and,
+   where the pack's interface supports it, the same semantic choices, such as
+   outcomes normally left to a random generator, for deterministic replay.
+   Scenarios are fixed before the candidate runs, so it cannot steer its input.
+5. **Comparison.** Observations are compared under the pack's declared
+   alignment, shade mapping, loading allowances and other adaptations. In the
+   observations a gate compares, any other difference fails.
+6. **Hardware guards.** Guards watch bus activity, such as video-memory writes
+   during rendering or access to memory the target lacks, independently of the
+   picture: an emulator can show a correct frame from code that breaks a
+   hardware rule. See the [shared observations](#shared-hardware-observations)
+   and the pack's interface for the guards each gate applies.
+7. **Fault controls.** Where a gate defines them, deliberately faulty runs,
+   such as a changed choice, a dropped input or a shifted expectation, test
+   whether the checks detect the errors they claim to detect. A control counts
+   only when the targeted comparison fails.
+8. **Reports.** Each run writes new evidence that fingerprints its inputs and
+   tools, names its scenarios and records each outcome, so results can be
+   reproduced. Missing cases, inputs that change during the run and earlier
+   reports cannot count as a new pass; see the
+   [framework requirements](../REQUIREMENTS.md). Reports, screenshots and
+   recordings stay local.
+
+### What a pass establishes
+
+- Host tests, CI and stub builds validate the tooling. They do not establish
+  game correctness.
+- Expected behavior must be independent of the candidate. A converter and a
+  test renderer built on the same misunderstanding can agree on the same wrong
+  coordinate or palette, and their comparison passes. Expectations therefore
+  come from the original program's actual output, not from the candidate's
+  data, RAM or assumptions.
+- Deterministic replay checks how the candidate responds to a given outcome.
+  Whether its own random choices are suitably distributed needs separate,
+  unforced runs; feeding one generator to both machines is not an independent
+  distribution check.
+- Native frame-index agreement, elapsed time, hardware-register behavior and
+  recorded audio are different observations. The consoles' frame rates differ,
+  so matching frame numbers do not mean equal elapsed time. Correct register
+  writes do not show the sound produced, and a matching picture says nothing
+  about audio. Audio conformance is not generally implemented.
+- Initial alignment and allowed loading differences are explicit contracts,
+  declared with their bounds before the run. They are not permission to search
+  for a matching frame after a failure.
+- A timeout or emulator launch failure is an infrastructure failure. The run
+  fails, but nothing has detected a behavioral fault.
+- A pass covers the scenarios and assertions actually run, at that interface
+  version. It is not proof of whole-game equivalence.
+- Two PPU cores in one emulator are not independent emulator validation.
+  Listening and physical-hardware checks remain separate.
+
+### Division of responsibility
+
+- `core/` holds reusable emulator adapters, tools and hardware observations.
+- `games/<game>/` holds one game's requirements, bindings, scenarios,
+  comparisons and acceptance rules. Runners belong to the pack, which has only
+  the kinds of tests it documents; there is no universal pipeline.
+- The operator's implementation chooses its own architecture. Optional private
+  tests under `games/<game>/reference/` supplement the public gate but do not
+  replace it; see the [workflow](WORKFLOW.md).
+
+To extend coverage, apply the same method: take expectations from the original,
+fix the scenario, declare the comparison contract and its allowances, add
+relevant guards and fault controls, and state the new check's coverage and
+omissions in the pack.
+
 Each [game](../README.md#games) documents its acceptance command, input binding,
 coverage and evidence format. Follow that contract before interpreting a pass.
-Screenshots and recordings stay local. Two PPU cores in one emulator are not
-independent emulators, and automated checks do not replace listening or hardware
-validation.
 
 ## Dependency check
 

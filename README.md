@@ -23,7 +23,7 @@ Run `make doctor` to check build tools and optional emulator dependencies.
 The [testing guide](docs/TESTING.md#dependency-check) explains game-specific checks.
 
 - [Workflow](docs/WORKFLOW.md): private implementation and public contributions.
-- [Testing](docs/TESTING.md): host checks and emulator setup.
+- [Testing](docs/TESTING.md): how acceptance testing works, host checks and emulator setup.
 - [Assembly style](docs/ASSEMBLY_STYLE.md): conventions, source examples and PPU streams.
 - [Framework requirements](REQUIREMENTS.md).
 - [Bezel template](docs/BEZEL.md): optional, replaceable border artwork.
