@@ -5,6 +5,7 @@ docs/FOOTAGE.md for the formats.
 """
 import os
 import re
+import subprocess
 from pathlib import Path
 
 from footage.files import SetupError, load, sha256
@@ -133,9 +134,11 @@ class Game:
         out = {'power_on': {'frame': 0}}
         if s['kind'] == 'gameplay':
             out['gameplay_start'] = self.config['gameplay_start']
+        out.update(s.get('anchors', {}))
         return out
 
     def clips(self):
+        require((self.recipes / 'clips.json').is_file(), f'{self.recipes} has no clips.json')
         out = load(self.recipes / 'clips.json')
         names = [c['clip'] for c in out]
         require(len(names) == len(set(names)), 'clips.json: clip names must be unique')
@@ -152,6 +155,15 @@ class Game:
 
     def take_dir(self, session, machine):
         return self.output / 'takes' / session / machine
+
+
+def kit_state():
+    """The kit commit a take was made with, and whether tracked files had changes."""
+    def git(*args):
+        result = subprocess.run(['git', '-C', str(KIT), *args], capture_output=True, text=True)
+        return result.stdout.strip() if result.returncode == 0 else None
+    return {'kit_commit': git('rev-parse', 'HEAD'),
+            'kit_tracked_changes': bool(git('status', '--porcelain', '--untracked-files=no'))}
 
 
 def check_event_anchor(spec, events, where):

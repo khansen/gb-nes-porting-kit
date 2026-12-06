@@ -310,6 +310,15 @@ class PipelineTests(unittest.TestCase):
         deliver.deliver(game, 'scene')
         self.assertEqual(load(game.output / 'library-gb/scene/clip.json')['first_frame'], START['gb'] + 1)
 
+    def test_pixel_comparison_raises_no_deprecation_warnings(self):
+        import warnings
+        from footage.checks import UNMAPPED, differing_pixels
+        a, b = np.zeros((2, 2), np.uint8), np.array([[0, 1], [UNMAPPED, 3]], np.uint8)
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            self.assertEqual(differing_pixels(b, a, []), 3)
+            self.assertEqual(differing_pixels(b, a, [0]), 2)   # the unsampled colour may be shade 0
+
     def test_cut_outside_a_take_is_an_error(self):
         from footage import checks
         clips = json.loads((self.game.recipes / 'clips.json').read_text())

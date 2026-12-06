@@ -48,7 +48,12 @@ python3 core/tools/footage/record.py --game <game> --binding candidate.json all
   - SameBoy, selected with `SAMEBOY_LIB` and `SAMEBOY_BOOT` (see
     [SameBoy setup](TESTING.md#sameboy-setup));
   - the pack's original ROM, as `GB_ROM`;
-  - the candidate's binding, given with `--binding` or `FOOTAGE_BINDING`.
+  - the candidate's binding, given with `--binding` or `FOOTAGE_BINDING`. It
+    names the ROM, its SHA-256 and the CPU address of each event in
+    `footage.json`. A pack without events accepts a binding without them, such
+    as the kit's ROM-only `hardware/0` binding. Event addresses must mark code
+    that is not bank-switched.
+- `nes` needs only FCEUX and the binding; `gb` needs only SameBoy and `GB_ROM`.
 - The steps after capture need no emulator.
 
 ## Recipes
@@ -127,9 +132,11 @@ off, and sound at 48 kHz.
   - `count` counts each execution.
   - `replace_a` gives CPU A the session's next value, cycling through the list.
     With an empty list, the event must not occur.
-- **Palette.** The capture samples `emu.getscreenpixel` to learn which RGB
-  colour each palette index produces: densely until all four game shades have
-  been seen, then occasionally.
+- **Palette.** The capture samples the displayed picture with
+  `emu.getscreenpixel` to learn which RGB colour each palette index produces.
+  It samples densely until all four game shades have been seen, then
+  occasionally, on a grid that shifts every frame.
+- **Failures.** A Lua error stops the run at once.
 - **Frames** are compressed with zstd and must decompress to the recording.
 
 **Game Boy (`gb`).** SameBoy runs the original ROM through the game's driver.
@@ -140,13 +147,15 @@ off, and sound at 48 kHz.
   - `cpu`, its `DmgFrames`;
   - `advance(mask)`, which returns the shades;
   - `counts()`, which returns the occurrences of each event so far;
-  - `close()`.
+  - `close()`;
+  - optionally, a `sources` class attribute listing the files that determine
+    its behaviour (by default, its own module).
 
   It applies the same event semantics as the NES binding.
 
 **Out of date.** A take is recorded again when any of these changes: the ROM,
-the emulator, the binding's addresses, the session's recipe, `footage.json` or
-the capture code.
+the emulator, the binding's addresses, the session's recipe, `footage.json`, the
+capture code or the driver's sources.
 
 ## Takes
 

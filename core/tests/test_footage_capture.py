@@ -92,6 +92,22 @@ class BindingTests(unittest.TestCase):
                     binding.load(self.game, self.root / 'bad.json')
 
 
+    def test_controller_only_pack_accepts_a_binding_without_events(self):
+        config = {k: v for k, v in CONFIG.items() if k not in ('events', 'gameplay_start', 'compare')}
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            game = demo(root, {**config, 'interface': 'hardware/0'})
+            good = json.loads((root / 'binding.json').read_text())
+            del good['events']
+            good['interface'] = 'hardware/0'
+            for binding_value in (good, {**good, 'events': {}}):
+                (root / 'b.json').write_text(json.dumps(binding_value))
+                self.assertEqual(binding.load(game, root / 'b.json'), (root / 'demo.nes', {}))
+            no_interface = demo(root / 'x', config)
+            with self.assertRaises(SetupError):
+                binding.load(no_interface, root / 'b.json')
+
+
 class ConfigurationTests(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
@@ -138,6 +154,51 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(seen['command'][seen['command'].index('--sound') + 1], '1')
         self.assertEqual((seen['env']['SDL_AUDIODRIVER'], seen['env']['EXTRA']), ('disk', '1'))
         self.assertEqual(cfg, 'SDL.ShowGuiMessages = 0\n')
+
+
+class FailureTests(unittest.TestCase):
+    def test_lua_errors_stop_the_run_at_once(self):
+        class Idle:
+            pid = 0
+
+            def poll(self):
+                return None
+
+        def popen(command, stdout, **kwargs):
+            stdout.write(b'driver.lua:12: attempt to index a nil value\n')
+            stdout.flush()
+            return Idle()
+        with tempfile.TemporaryDirectory() as d:
+            run = Path(d) / 'run'
+            run.mkdir()
+            rom = Path(d) / 'c.nes'
+            rom.write_bytes(b'NES')
+            with patch('fceux_process.shutil.which', return_value='/bin/fceux'), \
+                    patch('fceux_process.subprocess.Popen', side_effect=popen), patch('fceux_process.stop'):
+                with self.assertRaisesRegex(ValueError, 'Lua error: driver.lua:12'):
+                    fceux_process.run('fceux', rom, rom, run, timeout=30)
+
+    def test_sameboy_library_without_the_audio_exports_is_refused(self):
+        import ctypes.util
+        libc = ctypes.util.find_library('c')
+        with self.assertRaises(SetupError):
+            gb.check_library(libc)
+
+    def test_an_unloadable_driver_is_a_clear_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            game = demo(Path(d), {**CONFIG, 'gb_driver': 'no_such_module:Driver'})
+            with self.assertRaises(SetupError):
+                gb.record(game, 'play', Path(d) / 'gb.gb', Path(d) / 'lib', Path(d) / 'boot')
+
+    def test_plans_validate_clips_before_capture(self):
+        from footage import record
+        with tempfile.TemporaryDirectory() as d:
+            game = demo(Path(d))
+            (Path(d) / 'recipes/clips.json').unlink()
+            self.assertEqual(record.plan(game, 'nes', [])[0], ['boot', 'play'])   # capture alone needs no clips
+            for command in ('all', 'tools', 'deliver'):
+                with self.subTest(command=command), self.assertRaises(SetupError):
+                    record.plan(game, command, [])
 
 
 class FakeDriver:
@@ -213,6 +274,31 @@ class FceuxCaptureTests(unittest.TestCase):
             audio = checks.nes_audio(take, capture['frames'])
             self.assertTrue(audio['passed'], audio)
             self.assertAlmostEqual(audio['wav_start_frames'], checks.WAV_START_FRAMES, delta=checks.WAV_START_TOLERANCE)
+
+
+    def test_palette_matches_the_recorded_frames_including_grey_zero(self):
+        # Shades that include NES colour $00, which FCEUX's raw buffer shows as black on frame 1.
+        from footage.checks import ShadeMap
+        config = {**CONFIG, 'nes_colors': [0x30, 0x10, 0x00, 0x0F]}
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(d)
+            game = demo(root, config)
+            path = root / 'recipes/sessions/play.json'
+            session = json.loads(path.read_text())
+            session['paints'] = [0x00, 0x0F]
+            path.write_text(json.dumps(session))
+            rom, events = binding.load(game, root / 'binding.json')
+            nes.record(game, 'play', rom, events, Path(shutil.which(os.environ['FCEUX_BIN'])).resolve())
+            take = game.take_dir('play', 'nes')
+            palette = load(take / 'palette.json')['index_rgb']
+            frames = __import__('subprocess').run(['zstd', '-qdc', str(take / 'frames.gd.zst')],
+                                                  capture_output=True, check=True).stdout
+            size = 11 + 256 * 240 * 4
+            start = load(take / 'capture.json')['anchors']['gameplay_start']
+            shown = {tuple(frames[f * size + 12:f * size + 15]) for f in range(start, start + 4)}
+            self.assertEqual(shown, {tuple(palette['0']), tuple(palette['15'])})
+            self.assertNotEqual(palette['0'], palette['15'])
+            ShadeMap(load(take / 'palette.json'), config['nes_colors'])   # four distinct shades
 
 
 @unittest.skipUnless(emulator('SAMEBOY_LIB', 'SAMEBOY_BOOT'), 'set SAMEBOY_LIB and SAMEBOY_BOOT')

@@ -189,7 +189,9 @@ class ShadeMap:
 def differing_pixels(nes, gb, missing):
     """Pixels that differ, except unsampled NES colours where the Game Boy shows a shade never sampled."""
     import numpy as np
-    unknown = (nes == UNMAPPED) & np.isin(gb, missing) if missing else False
+    if not missing:
+        return int((nes != gb).sum())
+    unknown = (nes == UNMAPPED) & np.isin(gb, missing)
     return int(((nes != gb) & ~unknown).sum())
 
 

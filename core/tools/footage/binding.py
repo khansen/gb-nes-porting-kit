@@ -1,10 +1,15 @@
-"""A candidate's binding: its NES ROM, the ROM's SHA-256 and the CPU address of each replay event."""
+"""A candidate's binding: its NES ROM, the ROM's SHA-256 and the CPU address of each replay event.
+
+A pack whose footage.json declares no events (controller input only) accepts a
+binding without events, such as the kit's ROM-only hardware/0 binding. Event
+addresses are CPU addresses, so the code they mark must not be bank-switched.
+"""
 import json
 from pathlib import Path
 
 from footage.files import SetupError, sha256
 
-KEYS = {'interface', 'pack', 'rom', 'sha256', 'events'}
+KEYS = {'interface', 'pack', 'rom', 'sha256'}
 
 
 def load(game, path):
@@ -17,15 +22,18 @@ def load(game, path):
         value = json.loads(path.read_text())
     except ValueError as error:
         raise SetupError(f'{path}: not JSON ({error})') from None
-    if not isinstance(value, dict) or set(value) != KEYS:
-        raise SetupError(f'{path}: a binding has exactly these keys: ' + ', '.join(sorted(KEYS)))
+    declared = set(game.config.get('events', {}))
+    keys = KEYS | {'events'} if declared else KEYS
+    if not isinstance(value, dict) or not keys <= set(value) <= KEYS | {'events'}:
+        raise SetupError(f'{path}: a binding has exactly these keys: ' + ', '.join(sorted(keys)))
     wanted = game.config.get('interface')
+    if not wanted:
+        raise SetupError("footage.json must name the interface its bindings follow ('interface')")
     if value['interface'] != wanted or value['pack'] != game.pack['id']:
         raise SetupError(f"{path}: expected interface {wanted!r} for pack {game.pack['id']!r}")
-    events = value['events']
-    declared = set(game.config.get('events', {}))
+    events = value.get('events', {})
     if not isinstance(events, dict) or set(events) != declared:
-        raise SetupError(f'{path}: events must be exactly: ' + ', '.join(sorted(declared)))
+        raise SetupError(f'{path}: events must be exactly: ' + (', '.join(sorted(declared)) or 'none'))
     addresses = {}
     for name, event in events.items():
         pc = event.get('pc') if isinstance(event, dict) and set(event) == {'pc'} else None

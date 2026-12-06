@@ -41,14 +41,16 @@ for i, e in ipairs(config.events) do
 end
 eventlog:write('frame', #names > 0 and ',' or '', table.concat(names, ','), '\n')
 
--- Learn the RGB colour FCEUX shows for each palette index: densely until every
--- game shade has been seen, then now and then.
+-- Learn the RGB colour FCEUX shows for each palette index, from the displayed
+-- picture the capture records (FCEUX's raw buffer is still black on frame 1).
+-- Sample densely until every game shade has been seen, then now and then. The
+-- grid shifts every frame, so small details are reached too.
 local palette, missing, remaining = {}, {}, 0
 for _, c in ipairs(config.colors) do missing[c] = true; remaining = remaining + 1 end
-local function learn(step)
-  for y = 0, 239, step do
-    for x = 0, 255, step do
-      local r, g, b, p = emu.getscreenpixel(x, y, true)
+local function learn(step, frame)
+  for y = (frame * 7) % step, 239, step do
+    for x = frame % step, 255, step do
+      local r, g, b, p = emu.getscreenpixel(x, y, false)
       if p ~= nil and palette[p] == nil then
         palette[p] = string.format('%d %d %d', r, g, b)
         if missing[p] then missing[p] = nil; remaining = remaining - 1 end
@@ -95,7 +97,7 @@ while true do
   local row = {frame}
   for i, name in ipairs(names) do row[i + 1] = counts[name] end
   eventlog:write(table.concat(row, ','), '\n')
-  if remaining > 0 then learn(16) elseif frame % 30 == 0 then learn(8) end
+  if remaining > 0 then learn(16, frame) elseif frame % 30 == 0 then learn(8, frame) end
   if config.start and not start then
     if counts[config.start.event] >= config.start.occurrence then
       start = frame + config.start.plus

@@ -51,6 +51,8 @@ class RecipeTests(unittest.TestCase):
         play = self.game.session('play')
         self.assertEqual(self.game.masks(play), [0, 8, 8, 16])
         self.assertEqual(set(self.game.anchors(play)), {'power_on', 'gameplay_start'})
+        play['anchors'] = {'title': {'screen': {'gb_frame': 9}, 'after': 'power_on'}}
+        self.assertEqual(list(self.game.anchors(play)), ['power_on', 'gameplay_start', 'title'])
         self.assertEqual(set(self.game.recipe_sha256(play)), {'play.json', 'play.masks'})
         self.assertEqual(self.game.lcd, (slice(32, 176), slice(48, 208)))
 

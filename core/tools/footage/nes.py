@@ -147,12 +147,6 @@ def record(game, name, rom, addresses, fceux, redo=False):
 
 
 def provenance(rom, fceux, addresses):
-    from footage.project import KIT
-
-    def git(*args):
-        result = subprocess.run(['git', '-C', str(KIT), *args], capture_output=True, text=True)
-        return result.stdout.strip() if result.returncode == 0 else None
-    return {'kit_commit': git('rev-parse', 'HEAD'),
-            'kit_tracked_changes': bool(git('status', '--porcelain', '--untracked-files=no')),
-            'rom': str(rom), 'rom_sha256': sha256(rom), 'fceux': str(fceux), 'fceux_sha256': sha256(fceux),
+    from footage.project import kit_state
+    return {**kit_state(), 'rom': str(rom), 'rom_sha256': sha256(rom), 'fceux': str(fceux), 'fceux_sha256': sha256(fceux),
             'events': addresses}

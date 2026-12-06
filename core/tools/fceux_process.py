@@ -1,10 +1,15 @@
 """Run hardware-only Lua in a disposable FCEUX home with bounded execution."""
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import subprocess
 import time
+
+# FCEUX reports an unexpected Lua error in its log and then idles, so the driver
+# cannot log FAIL itself; the runner stops at once instead of waiting for the limit.
+LUA_ERROR = re.compile(r'Lua thread bombed|\.lua:\d+: ')
 
 
 def run(executable, rom, script, directory, core=0, timeout=180, sound_rate=None, env=None, config_entries=None):
@@ -57,6 +62,11 @@ def run(executable, rom, script, directory, core=0, timeout=180, sound_rate=None
                     raise ValueError(failures[0])
                 if lines and lines[-1] == 'COMPLETE':
                     return {'command':command,'trace':lines}
+                log = (directory/'emulator.log').read_text(errors='replace')
+                error = LUA_ERROR.search(log)
+                if error:
+                    line = log[log.rfind('\n',0,error.start())+1:].splitlines()[0]
+                    raise ValueError('Lua error: '+line.strip())
                 if process.poll() is not None:
                     raise ValueError('FCEUX exited before completion; see '+str(directory/'emulator.log'))
                 if time.monotonic() >= deadline:

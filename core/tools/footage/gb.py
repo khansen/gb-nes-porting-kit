@@ -4,6 +4,8 @@ A game's original-ROM driver (footage.json "gb_driver", "module:Class" in the
 pack's tools/) plays its replay events. Without one, the controller-only
 driver plays controller input alone. A driver provides cpu (a DmgFrames),
 advance(mask) -> shades, counts() -> {event: occurrences so far} and close().
+An optional class attribute `sources` lists the files that determine its
+behaviour (default: its own module), so takes are re-recorded when they change.
 """
 import array
 import ctypes as C
@@ -16,11 +18,22 @@ from pathlib import Path
 
 from footage.files import SetupError, changed, code_sha256, digest, dump, load, sha256
 from footage.media import RATE
-from footage.project import parse_tape, require_power_on_tape, tape_mask
+from footage.project import kit_state, parse_tape, require_power_on_tape, tape_mask
 
 HERE = Path(__file__).parent
 START_LIMIT = 6000
 TAP_EXPORTS = ('GB_set_sample_rate', 'GB_apu_set_sample_callback', 'GB_debugger_set_disabled')
+
+
+def check_library(library):
+    """The SameBoy library must also export what the audio tap uses."""
+    try:
+        loaded = C.CDLL(str(library))
+    except OSError as error:
+        raise SetupError(f'cannot load SAMEBOY_LIB: {error}') from None
+    missing = [name for name in TAP_EXPORTS if not hasattr(loaded, name)]
+    if missing:
+        raise SetupError('SAMEBOY_LIB lacks ' + ', '.join(missing) + '; relink it as docs/TESTING.md describes')
 
 
 class Sample(C.Structure):
@@ -127,12 +140,18 @@ def capture(game, s, driver, tap, shades, wav):
     return {'frames': frame, 'anchors': anchors, 'input': applied, 'events': events, 'samples_per_frame': samples}
 
 
-def take_inputs(game, s, gb_rom, library, boot):
+def driver_sources(driver):
+    """The files that determine a driver's behaviour."""
+    sources = getattr(driver, 'sources', None)
+    if sources is None:
+        sources = [sys.modules[driver.__module__].__file__]
+    return [Path(p) for p in sources]
+
+
+def take_inputs(game, s, gb_rom, library, boot, driver):
     """Everything that determines a Game Boy take; a change makes the take out of date."""
-    code = [HERE / 'gb.py', HERE / 'project.py']
-    spec = game.config.get('gb_driver')
-    if spec:
-        code.append(game.root / 'tools' / (spec.partition(':')[0] + '.py'))
+    from sameboy_frames import __file__ as frames
+    code = [HERE / 'gb.py', HERE / 'project.py', frames, *driver_sources(driver)]
     return {'files': {'gb_rom': sha256(gb_rom), 'sameboy_lib': sha256(library), 'sameboy_boot': sha256(boot)},
             'recipe': game.recipe_sha256(s),
             'config': digest({k: game.config.get(k) for k in ('events', 'gameplay_start', 'gb_driver')}),
@@ -142,7 +161,9 @@ def take_inputs(game, s, gb_rom, library, boot):
 def record(game, name, gb_rom, library, boot, redo=False):
     s = game.session(name)
     take = game.take_dir(name, 'gb')
-    wanted = take_inputs(game, s, gb_rom, library, boot)
+    driver = driver_class(game)
+    check_library(library)
+    wanted = take_inputs(game, s, gb_rom, library, boot, driver)
     if (take / 'capture.json').exists() and not redo:
         stale = changed(load(take / 'capture.json').get('inputs'), wanted)
         if not stale:
@@ -153,21 +174,23 @@ def record(game, name, gb_rom, library, boot, redo=False):
         shutil.rmtree(take)
     take.mkdir(parents=True)
     started = time.monotonic()
-    driver = driver_class(game)(library, boot, gb_rom, s)
+    machine = driver(library, boot, gb_rom, s)
     tap = None
     try:
-        tap = PcmTap(driver.cpu)
-        result = capture(game, s, driver, tap, take / 'shades', take / 'audio.wav')
+        tap = PcmTap(machine.cpu)
+        result = capture(game, s, machine, tap, take / 'shades', take / 'audio.wav')
     finally:
         if tap:
             tap.close()
-        driver.close()
-    if take_inputs(game, s, gb_rom, library, boot) != wanted:
+        machine.close()
+    if take_inputs(game, s, gb_rom, library, boot, driver) != wanted:
         raise RuntimeError('an input changed during the recording')
     capture_record = {'session': name, 'status': 'recorded', 'machine': 'gb', **result, 'inputs': wanted,
                       'elapsed_seconds': round(time.monotonic() - started, 1),
                       'files_sha256': {f: sha256(take / f) for f in ('shades', 'audio.wav')},
-                      'provenance': {'gb_rom_sha256': wanted['files']['gb_rom'],
-                                     'sameboy_lib': str(library), 'sameboy_boot': str(boot)}}
+                      'provenance': {**kit_state(), 'gb_rom_sha256': wanted['files']['gb_rom'],
+                                     'sameboy_lib': str(library), 'sameboy_lib_sha256': wanted['files']['sameboy_lib'],
+                                     'sameboy_boot': str(boot), 'sameboy_boot_sha256': wanted['files']['sameboy_boot'],
+                                     'driver': f'{driver.__module__}.{driver.__name__}'}}
     dump(take / 'capture.json', capture_record)
     print(name, 'GB recorded:', result['frames'], 'frames', flush=True)

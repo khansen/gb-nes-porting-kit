@@ -33,27 +33,30 @@ NO_NAMES = ('tools', 'audit', 'pages', 'after-capture', 'all')
 CAPTURE = ('tools', 'nes', 'gb', 'all')
 
 
-def capture_inputs(game, binding, need_nes):
-    """Resolve and check the emulators, original ROM and binding before any capture starts."""
-    from rom_input import rom_path
-    from sameboy_input import boot_path, library_path
-    from check_sameboy import check as check_sameboy
+def capture_inputs(game, binding, need_nes, need_gb):
+    """Resolve and check the inputs a capture command uses, before any capture starts."""
     found = {}
-    try:
-        gb_rom = rom_path()
-    except ValueError as error:
-        raise SetupError(str(error)) from None
-    source = game.pack['source']
-    if gb_rom.stat().st_size != source['bytes'] or sha256(gb_rom) != source['sha256']:
-        raise SetupError(f'GB_ROM is not the original ROM this pack is pinned to ({game.name})')
-    found['gb_rom'] = gb_rom
-    found['sameboy_lib'], found['sameboy_boot'] = library_path(), boot_path()
-    try:
-        check_sameboy(found['sameboy_lib'])
-    except ValueError as error:
-        raise SetupError(str(error)) from None
-    if not found['sameboy_boot'].is_file():
-        raise SetupError(f"SameBoy boot ROM not found: {found['sameboy_boot']}; set SAMEBOY_BOOT")
+    if need_gb:
+        from rom_input import rom_path
+        from sameboy_input import boot_path, library_path
+        from check_sameboy import check as check_sameboy
+        from footage.gb import check_library
+        try:
+            gb_rom = rom_path()
+        except ValueError as error:
+            raise SetupError(str(error)) from None
+        source = game.pack['source']
+        if gb_rom.stat().st_size != source['bytes'] or sha256(gb_rom) != source['sha256']:
+            raise SetupError(f'GB_ROM is not the original ROM this pack is pinned to ({game.name})')
+        found['gb_rom'] = gb_rom
+        found['sameboy_lib'], found['sameboy_boot'] = library_path(), boot_path()
+        try:
+            check_sameboy(found['sameboy_lib'])
+        except ValueError as error:
+            raise SetupError(str(error)) from None
+        check_library(found['sameboy_lib'])
+        if not found['sameboy_boot'].is_file():
+            raise SetupError(f"SameBoy boot ROM not found: {found['sameboy_boot']}; set SAMEBOY_BOOT")
     if need_nes:
         fceux = shutil.which(os.environ.get('FCEUX_BIN') or 'fceux')
         if not fceux:
@@ -64,6 +67,21 @@ def capture_inputs(game, binding, need_nes):
         from footage import binding as bindings
         found['rom'], found['events'] = bindings.load(game, binding)
     return found
+
+
+def plan(game, command, names):
+    """The sessions and clips a command covers, all validated before any work starts."""
+    session_command = command in ('nes', 'gb', 'check')
+    clip_command = command in ('deliver', 'side-by-side')
+    sessions = (names if session_command else []) or game.session_names()
+    for n in sessions:
+        game.session(n)
+    clips = []
+    if clip_command or command in ('after-capture', 'all', 'tools'):
+        clips = (names if clip_command else []) or [c['clip'] for c in game.clips()]
+        for c in clips:
+            game.session(game.clip(c)['session'])
+    return sessions, clips
 
 
 def main(argv=None):
@@ -80,17 +98,15 @@ def main(argv=None):
             raise SetupError(f'{a.command} takes no names')
         game = Game(a.game, a.recipes)
         require_tools()
+        sessions, clips = plan(game, a.command, a.names)
         found = {}
         if a.command in CAPTURE:
-            found = capture_inputs(game, a.binding, a.command != 'gb')
+            found = capture_inputs(game, a.binding, a.command != 'gb', a.command != 'nes')
         if a.command == 'tools':
             for key, value in found.items():
                 print(f'{key:13s} {value}')
             print(f'{"output":13s} {game.output}')
             return 0
-        sessions = (a.names if a.command in ('nes', 'gb', 'check') else []) or game.session_names()
-        for n in sessions:
-            game.session(n)   # unknown names fail before any work starts
         if a.command in ('nes', 'all'):
             from footage import nes
             for n in sessions:
@@ -105,9 +121,6 @@ def main(argv=None):
             failed = [n for n in sessions if not checks.check(game, n, a.redo)]
             if failed:
                 raise SetupError('checks failed: ' + ', '.join(failed))
-        clips = (a.names if a.command in ('deliver', 'side-by-side') else []) or [c['clip'] for c in game.clips()]
-        for c in clips:
-            game.clip(c)
         if a.command == 'deliver' or every:
             from footage import deliver
             for c in clips:
