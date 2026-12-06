@@ -1,0 +1,53 @@
+diff --git a/src/drivers/Qt/ConsoleWindow.cpp b/src/drivers/Qt/ConsoleWindow.cpp
+index 5584d6ae..25927d1a 100644
+--- a/src/drivers/Qt/ConsoleWindow.cpp
++++ b/src/drivers/Qt/ConsoleWindow.cpp
+@@ -6048,6 +6048,7 @@ int emulatorThread_t::setSchedParam( int policy, int priority )
+ 
+ void emulatorThread_t::run(void)
+ {
++	fceuMarkEmulationThread();
+ 	printf("Emulator Start\n");
+ 	FCEU_PROFILER_SET_THREAD_NAME("Emulator");
+ 	nes_shm->runEmulator = 1;
+diff --git a/src/drivers/Qt/fceuWrapper.cpp b/src/drivers/Qt/fceuWrapper.cpp
+index 0ccf2fe7..0ab05879 100644
+--- a/src/drivers/Qt/fceuWrapper.cpp
++++ b/src/drivers/Qt/fceuWrapper.cpp
+@@ -1445,9 +1445,24 @@ static std::string lockFile;
+ static bool debugMutexLock = false;
+ static std::atomic<int> reqEmuLock = 0;
+ static thread_local int wrapperMutexLockDepth = 0;
++static thread_local bool emulationThreadMarked = false;
++
++// The emulator thread marks itself before it takes any lock. Its identity must
++// not depend on consoleWindow, which main() assigns only after the window
++// constructor has started that thread. Otherwise a lock taken before the
++// assignment is counted as a GUI request (reqEmuLock) that its unlock never
++// releases, and emulation stalls after the first frame.
++void fceuMarkEmulationThread(void)
++{
++	emulationThreadMarked = true;
++}
+ 
+ bool fceuOnEmulationThread()
+ {
++	if (emulationThreadMarked)
++	{
++		return true;
++	}
+ 	const bool isEmuThread = (consoleWindow != nullptr) &&
+ 		(QThread::currentThread() == consoleWindow->emulatorThread);
+ 	return isEmuThread;
+diff --git a/src/drivers/Qt/fceuWrapper.h b/src/drivers/Qt/fceuWrapper.h
+index 3675cd96..866db3bc 100644
+--- a/src/drivers/Qt/fceuWrapper.h
++++ b/src/drivers/Qt/fceuWrapper.h
+@@ -43,6 +43,7 @@ int  fceuWrapperLock(const char *filename, int line, const char *func);
+ bool fceuWrapperTryLock(int timeout = 1000);
+ bool fceuWrapperTryLock(const char *filename, int line, const char *func, int timeout = 1000);
+ bool fceuWrapperIsLocked(void);
++void fceuMarkEmulationThread(void);
+ void fceuWrapperUnLock(void);
+ void fceuWrapperYieldLock(void);
+ int  fceuWrapperSoftReset(void);

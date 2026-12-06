@@ -18,7 +18,8 @@ def run(executable, rom, script, directory, core=0, timeout=180):
     config = home/'.config'
     settings = config/'TasEmulators.org/fceux.ini'
     settings.parent.mkdir(parents=True)
-    settings.write_text('[Application]\nNativeSettingsMigrated=true\n')
+    # Language is preset so FCEUX 2.8's first-run language selector cannot block a headless run.
+    settings.write_text('[Application]\nNativeSettingsMigrated=true\nLanguage=en\n')
     fceux_config = home/'fceux'
     fceux_config.mkdir()
     env = dict(os.environ,HOME=str(home),XDG_CONFIG_HOME=str(config),

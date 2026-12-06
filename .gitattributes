@@ -1,0 +1,2 @@
+# FCEUX patches must apply byte for byte; some upstream files use CRLF line endings.
+core/fceux/*.patch -text

@@ -1,0 +1,35 @@
+diff --git a/src/lua-engine.cpp b/src/lua-engine.cpp
+index 6c0510d5..8675d6a1 100644
+--- a/src/lua-engine.cpp
++++ b/src/lua-engine.cpp
+@@ -6378,9 +6378,30 @@ static const struct luaL_reg guilib[] = {
+ 	{NULL,NULL}
+ };
+ 
++// Lua access to the existing WAV writer (wave.cpp): sound.recordwav(path) starts
++// recording what the emulated APU produces, sound.stopwav() finishes the file.
++// Emulation is unchanged.
++static int sound_record_wav(lua_State *L)
++{
++	const char *path = luaL_checkstring(L, 1);
++	if (!FCEUI_BeginWaveRecord(path))
++	{
++		return luaL_error(L, "could not open WAV recording");
++	}
++	return 0;
++}
++
++static int sound_stop_wav(lua_State *L)
++{
++	FCEUI_EndWaveRecord();
++	return 0;
++}
++
+ static const struct luaL_reg soundlib[] = {
+ 
+ 	{"get", sound_get},
++	{"recordwav", sound_record_wav},
++	{"stopwav", sound_stop_wav},
+ 	{NULL,NULL}
+ };
+ 

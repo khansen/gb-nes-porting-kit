@@ -182,14 +182,44 @@ fingerprint the actual library and boot ROM supplied to each run.
 
 ## FCEUX for automation
 
-The tested platform is macOS ARM64 with NESrev's patched FCEUX 2.7.0,
-documented in
-[NESrev's local-build instructions](https://github.com/khansen/nesrev/blob/master/scripts/patches/fceux/LOCAL_BUILD.md).
-Select that executable with `FCEUX_BIN=/path/to/patched/fceux`. It must include
-Lua and `emu.getscreenpixel`. The emulator is an external dependency; this
-repository does not install or replace it.
+The tested emulator is FCEUX 2.8.0 with the patches in `core/fceux/`, on macOS
+ARM64. Build it with:
 
-Other platforms and stock FCEUX are untested for these automated checks. A launch failure or
-timeout is an error, not a passing or skipped case; the runners do not retry
-silently. Candidate ROMs run in disposable directories with isolated emulator
-configuration.
+```sh
+python3 core/tools/build_fceux.py
+export FCEUX_BIN="$PWD/build/fceux/build/src/fceux.app/Contents/MacOS/fceux"
+```
+
+**What the script does:**
+- clones upstream FCEUX into `build/fceux/source`;
+- checks out commit `c40fcf6319cf5e03cf39e4295e553045e695c22c` (release 2.8.0).
+  It uses the commit rather than the tag, because release tags have moved;
+- applies each patch once, and refuses another commit or unrelated local changes;
+- builds with CMake;
+- prints the executable's path and SHA-256, and records both in
+  `build/fceux/build/kit-build.json`.
+
+The script builds under `build/`; it never installs FCEUX or replaces another
+installation.
+
+**Prerequisites:** Git, CMake, a C++ compiler, Qt 6 and SDL2.
+- On macOS, install them with Homebrew; the script passes Homebrew's prefix to CMake.
+- `--cmake`, `--prefix-path`, `--source` and `--build` change the defaults.
+- Other platforms are untested.
+
+| Patch | Purpose |
+| --- | --- |
+| `0001-lua-wav-recording.patch` | Adds `sound.recordwav(path)` and `sound.stopwav()` to Lua. They start and stop FCEUX's existing WAV writer; emulation is unchanged. Recording footage needs them. |
+| `0002-qt-emulation-thread-identity.patch` | Fixes a start-up race in the Qt front end. The emulator thread now identifies itself before it takes its first lock. Unpatched, a lock taken before the window is published leaves a pending request that is never released, and emulation stalls after the first frame. This happens most often on an executable's first launch. |
+
+**Selecting a build.** Select the executable with `FCEUX_BIN`. FCEUX embeds
+its build time, so every build has its own SHA-256. Reports fingerprint the
+executable each run uses. Stock FCEUX and other versions are
+untested for these automated checks. A launch failure or timeout is an error,
+not a passing or skipped case; the runners do not retry silently.
+
+**Isolation.** Candidate ROMs run in disposable directories. Each directory has
+its own home folder, FCEUX configuration directory and Qt settings, with the
+language preset. FCEUX 2.8.0 still writes `fceux.cfg` there despite
+`--no-config 1`. It is this isolation that keeps the operator's own
+configuration untouched.
