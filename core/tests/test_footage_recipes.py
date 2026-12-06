@@ -116,6 +116,9 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(cut_frames(split, 'gb', {'power_on': 0}), (1, 601))
         with self.assertRaises(SetupError):
             cut_frames(shared, 'nes', {'power_on': 0})
+        early = {'clip': 'c', 'cut': {'from': ['copyright', -5], 'to': ['copyright', 90]}}
+        self.assertEqual(cut_frames(early, 'nes', {'copyright': 3}), (1, 93))   # starts at power-on at the earliest
+        self.assertEqual(cut_frames(early, 'gb', {'copyright': 99}), (94, 189))
 
     def test_invalid_configuration_is_rejected(self):
         for change in ({'nes_colors': [1, 1, 2, 3]}, {'events': {'x': {'nes': 'poke'}}},

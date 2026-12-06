@@ -204,7 +204,11 @@ def tape_mask(items, anchors, frame):
 
 
 def cut_frames(clip, machine, anchors):
-    """First and last frame of a clip in one machine's take (frame 1 is power-on)."""
+    """First and last frame of a clip in one machine's take (frame 1 is power-on).
+
+    A cut that would start before power-on starts at frame 1: an offset before an
+    early screen cannot reach frames a machine never had.
+    """
     cut = clip['cut'].get(machine, clip['cut'])
     points = []
     for end in ('from', 'to'):
@@ -213,4 +217,4 @@ def cut_frames(clip, machine, anchors):
                 f"{clip['clip']}: cut needs from/to as [anchor, offset]")
         require(point[0] in anchors, f"{clip['clip']}: anchor {point[0]!r} is not resolved in the {machine} take")
         points.append(anchors[point[0]] + point[1])
-    return tuple(points)
+    return max(1, points[0]), points[1]

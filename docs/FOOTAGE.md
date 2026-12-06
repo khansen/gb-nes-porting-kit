@@ -113,7 +113,8 @@ The NES game area is the pack's `viewport`.
 **Clips:**
 - Each entry has `clip`, `title`, `setup` (a disclosure of chosen pieces or
   other set-up) and `session`.
-- `cut` gives `{"from": [anchor, offset], "to": [anchor, offset]}`. For
+- `cut` gives `{"from": [anchor, offset], "to": [anchor, offset]}`. A cut that
+  would start before power-on starts at frame 1. For
   separate cuts on each machine, put those objects under `nes` and `gb`.
 - Prefer anchors to per-machine frame numbers: another implementation's
   timing will differ.
