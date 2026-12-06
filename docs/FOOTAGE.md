@@ -86,9 +86,17 @@ The NES game area is the pack's `viewport`.
 - `hold` defaults to 3 frames.
 - Mask bits: Right 1, Left 2, Up 4, Down 8, A 16, B 32, Select 64, Start 128.
 
-**Anchors** are resolved separately on each machine and stored in its take:
+**Anchors** are resolved separately on each machine:
 - `power_on` is frame 0, so an offset from it is a frame number counted from 1.
-- `gameplay_start` comes from `footage.json`.
+- `gameplay_start` comes from `footage.json` and is found during capture.
+- **Screen anchors** are defined per session:
+  `"anchors": {"title": {"screen": {"gb_frame": 800}, "after": "power_on"}}`.
+  - On each machine, a screen anchor is the first frame after `after` whose game
+    area shows Game Boy frame N, compared as game shades. On a screen that stays
+    still, that is where the screen begins, not frame N itself.
+  - `after` names `power_on`, `gameplay_start` or an earlier screen anchor.
+  - `check` resolves screen anchors from both takes and records every anchor in
+    `check.json`. Cuts use those anchors.
 
 **Clips:**
 - Each entry has `clip`, `title`, `setup` (a disclosure of chosen pieces or

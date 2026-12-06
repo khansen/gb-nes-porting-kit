@@ -69,6 +69,24 @@ class RecipeTests(unittest.TestCase):
         with self.assertRaises(SetupError):
             tape_mask(parse_tape('title+5:S'), {'power_on': 0}, 5)
 
+    def test_screen_anchor_definitions_are_validated(self):
+        path = self.root / 'sessions/play.json'
+        base = json.loads(path.read_text())
+        good = {'title': {'screen': {'gb_frame': 600}, 'after': 'power_on'},
+                'demo': {'screen': {'gb_frame': 900}, 'after': 'title'}}
+        path.write_text(json.dumps({**base, 'anchors': good}))
+        self.assertEqual(list(self.game.session('play')['anchors']), ['title', 'demo'])
+        for bad in ({'power_on': {'screen': {'gb_frame': 1}, 'after': 'power_on'}},
+                    {'Title': {'screen': {'gb_frame': 1}, 'after': 'power_on'}},
+                    {'x': {'screen': {'gb_frame': 0}, 'after': 'power_on'}},
+                    {'x': {'screen': {'gb_frame': 5}, 'after': 'later'}},
+                    {'x': {'screen': {'gb_frame': 5}}}):
+            with self.subTest(bad=bad):
+                path.write_text(json.dumps({**base, 'anchors': bad}))
+                with self.assertRaises(SetupError):
+                    self.game.session('play')
+        path.write_text(json.dumps(base))
+
     def test_an_empty_value_list_is_allowed(self):
         path = self.root / 'sessions/play.json'
         session = json.loads(path.read_text())

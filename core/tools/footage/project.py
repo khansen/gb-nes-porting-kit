@@ -99,6 +99,17 @@ class Game:
                             '(an empty list means the event must not occur)')
             s['masks_path'] = self.recipes / 'sessions' / s['masks']
             require(s['masks_path'].is_file(), f'{path}: mask tape {s["masks"]} is missing')
+        known = ['power_on'] + (['gameplay_start'] if s['kind'] == 'gameplay' else [])
+        definitions = s.get('anchors', {})
+        require(isinstance(definitions, dict), f'{path}: anchors must map names to screen anchors')
+        for name, spec in definitions.items():
+            require(re.fullmatch(r'[a-z_][a-z0-9_]*', name) and name not in known,
+                    f'{path}: anchor name {name!r} is invalid or already defined')
+            screen = spec.get('screen') if isinstance(spec, dict) and set(spec) == {'screen', 'after'} else None
+            require(isinstance(screen, dict) and set(screen) == {'gb_frame'} and type(screen['gb_frame']) is int
+                    and screen['gb_frame'] >= 1 and spec['after'] in known,
+                    f'{path}: anchor {name} needs {{"screen": {{"gb_frame": N}}, "after": an earlier anchor}}')
+            known.append(name)
         return s
 
     def masks(self, s):

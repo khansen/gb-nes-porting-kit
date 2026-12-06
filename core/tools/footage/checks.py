@@ -6,6 +6,7 @@ failed: a port may legitimately differ, and the report shows where.
 import wave
 from pathlib import Path
 
+from footage import anchors as screen_anchors
 from footage.files import SetupError, code_sha256, digest, dump, load, sha256
 from footage.media import GB_GREYS, NES_FPS, RATE, gb_shades, nes_frames, write_png
 from footage.project import cut_frames, parse_tape, tape_mask
@@ -202,15 +203,14 @@ def runs(frames):
     return out
 
 
-def pictures(game, s, nes_take, gb_take, nes, gb):
+def pictures(game, s, nes_take, gb_take, nes, gb, anchors, shade):
     """Compare each clip's frames at equal clip positions, as game shades; report differences."""
     import numpy as np
-    shade = ShadeMap(load(nes_take / 'palette.json'), game.nes_colors)
     gb_pics = gb_shades(gb_take / 'shades')
     rows, cols = game.lcd
     results, samples = {}, []
     for c in game.session_clips(s['name']):
-        nes_cut, gb_cut = cut_frames(c, 'nes', nes['anchors']), cut_frames(c, 'gb', gb['anchors'])
+        nes_cut, gb_cut = cut_frames(c, 'nes', anchors['nes']), cut_frames(c, 'gb', anchors['gb'])
         for machine, (first, last), count in (('NES', nes_cut, nes['frames']), ('Game Boy', gb_cut, len(gb_pics))):
             if not 1 <= first <= last <= count:
                 raise SetupError(f"{c['clip']}: cut {first}-{last} lies outside the {machine} take (1-{count})")
@@ -281,7 +281,7 @@ def fingerprint(game, name):
     here = Path(__file__).parent
     return {**captures, 'recipe': game.recipe_sha256(s), 'cuts': digest([[c['clip'], c['cut']] for c in game.session_clips(name)]),
             'config': digest(game.config), 'viewport': list(game.viewport),
-            'code': code_sha256(here / 'checks.py', here / 'project.py', here / 'media.py')}
+            'code': code_sha256(here / 'checks.py', here / 'anchors.py', here / 'project.py', here / 'media.py')}
 
 
 def check(game, name, redo=False):
@@ -301,9 +301,11 @@ def check(game, name, redo=False):
     result = {'session': name, 'fingerprint': inputs_now,
               'deliverable': bool(nes.get('deliverable', True) and gb.get('deliverable', True)),
               'audio': nes_audio(nes_take, nes['frames']), 'inputs': inputs(game, s, nes, gb)}
+    shade = ShadeMap(load(nes_take / 'palette.json'), game.nes_colors)
+    result['anchors'] = screen_anchors.resolve(game, s, nes_take, gb_take, nes, gb, shade)
     if 'gameplay_start' in nes['anchors']:
         result['gameplay_start'] = {'nes': nes['anchors']['gameplay_start'], 'gb': gb['anchors']['gameplay_start']}
-    result['pictures'], samples = pictures(game, s, nes_take, gb_take, nes, gb)
+    result['pictures'], samples = pictures(game, s, nes_take, gb_take, nes, gb, result['anchors'], shade)
     sheet(game, nes_take.parent / 'check-sheet.png', samples, nes_take, gb_take)
     result['passed'] = result['audio']['passed'] and result['inputs']['passed']
     dump(out, result)

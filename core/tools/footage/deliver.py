@@ -73,7 +73,7 @@ def deliver_one(game, c, machine, check, redo):
         raise SetupError(f"{c['session']}: checks failed; see {src.parent / 'check.json'}")
     capture = load(src / 'capture.json')
     checks.verify_take(src, capture, machine)
-    first, last = cut_frames(c, machine, capture['anchors'])
+    first, last = cut_frames(c, machine, check['anchors'][machine])   # anchors as the check resolved them
     if not 1 <= first <= last <= capture['frames']:
         raise SetupError(f"{label}: {machine} cut {first}-{last} lies outside the take (1-{capture['frames']})")
     if dest.exists():

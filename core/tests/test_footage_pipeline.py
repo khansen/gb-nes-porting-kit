@@ -289,6 +289,27 @@ class PipelineTests(unittest.TestCase):
                 write_wav(take / 'audio.wav', changed[:, None])
                 self.assertFalse(checks.nes_audio(take, load(take / 'capture.json')['frames'])['passed'])
 
+    def test_screen_anchor_finds_the_first_matching_frame_on_each_machine(self):
+        from footage import checks, deliver
+        game = self.game
+        path = game.recipes / 'sessions/play.json'
+        session = json.loads(path.read_text())
+        # Pictures repeat every four frames, so Game Boy frame 25 (picture 5) first
+        # reappears one frame after gameplay start on each machine.
+        session['anchors'] = {'scene': {'screen': {'gb_frame': START['gb'] + 5}, 'after': 'gameplay_start'}}
+        path.write_text(json.dumps(session))
+        clips = json.loads((game.recipes / 'clips.json').read_text())
+        clips.append({'clip': 'scene', 'title': 'Scene', 'setup': 'none', 'session': 'play',
+                      'cut': {'from': ['scene', 0], 'to': ['scene', 3]}})
+        (game.recipes / 'clips.json').write_text(json.dumps(clips))
+        self.assertTrue(checks.check(game, 'play'))
+        result = load(game.output / 'takes/play/check.json')
+        self.assertEqual((result['anchors']['nes']['scene'], result['anchors']['gb']['scene']),
+                         (START['nes'] + 1, START['gb'] + 1))
+        self.assertEqual(result['pictures']['scene']['differing_frames'], 0)
+        deliver.deliver(game, 'scene')
+        self.assertEqual(load(game.output / 'library-gb/scene/clip.json')['first_frame'], START['gb'] + 1)
+
     def test_cut_outside_a_take_is_an_error(self):
         from footage import checks
         clips = json.loads((self.game.recipes / 'clips.json').read_text())
