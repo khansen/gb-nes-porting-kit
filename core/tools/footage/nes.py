@@ -4,7 +4,6 @@ Only the candidate's binding is used: its ROM and the CPU address of each replay
 event. FCEUX must provide sound.recordwav(); see core/tools/build_fceux.py.
 """
 import hashlib
-import json
 import shutil
 import subprocess
 import time
@@ -12,7 +11,7 @@ from pathlib import Path
 
 from footage.files import SetupError, changed, code_sha256, digest, dump, load, sha256
 from footage.media import GD_FRAME, RATE
-from footage.project import KEY_BITS, parse_tape, require_power_on_tape
+from footage.project import KEY_BITS, allow_unavailable, parse_tape, require_power_on_tape
 
 HERE = Path(__file__).parent
 SCRIPT = HERE / 'nes_capture.lua'
@@ -21,16 +20,28 @@ START_LIMIT = 6000   # frames allowed before gameplay must have started
 QUIET = {'SDL.ShowGuiMessages': 0, 'SDL.ShowFPS': 0, 'SDL.ShowFrameCount': 0, 'SDL.ShowLagCount': 0}
 
 
+def lua_string(text):
+    """A Lua 5.1 string literal: UTF-8 bytes, with backslash and decimal escapes only."""
+    out = []
+    for byte in str(text).encode():
+        out.append(chr(byte) if 32 <= byte < 127 and byte not in (34, 92) else f'\\{byte:03d}')
+    return '"' + ''.join(out) + '"'
+
+
 def lua(value):
     """A Lua literal for a JSON-like value."""
+    if value is None:
+        return 'nil'
     if isinstance(value, dict):
-        return '{' + ','.join(f'{k}={lua(v)}' for k, v in value.items()) + '}'
+        return '{' + ','.join(f'[{lua_string(k)}]={lua(v)}' for k, v in value.items()) + '}'
     if isinstance(value, (list, tuple)):
         return '{' + ','.join(lua(v) for v in value) + '}'
     if isinstance(value, bool):
         return 'true' if value else 'false'
     if isinstance(value, str):
-        return json.dumps(value)
+        return lua_string(value)
+    if isinstance(value, float):
+        return repr(value)
     return str(int(value))
 
 
@@ -45,7 +56,10 @@ def capture_config(game, s, addresses, wav):
         if spec['nes'] == 'replace_a':
             event['values'] = s.get(spec['values'], []) if s['kind'] == 'gameplay' else []
         events.append(event)
-    config = {'wav': str(wav), 'tape': tape, 'events': events, 'colors': game.nes_colors}
+    config = {'wav': str(wav), 'tape': tape, 'events': events, 'colors': game.nes_colors,
+              'session': {k: v for k, v in s.items() if k != 'masks_path'},
+              'extensions': [{'script': str(script), 'settings': settings, 'recipes': str(game.recipes)}
+                             for script, settings in game.nes_extensions()]}
     if s['kind'] == 'controller':
         config['frames'] = s['frames']
     else:
@@ -59,10 +73,11 @@ def capture_config(game, s, addresses, wav):
 def take_inputs(game, s, rom, addresses, fceux):
     """Everything that determines an NES take; a change makes the take out of date."""
     from fceux_process import __file__ as runner
-    return {'files': {'rom': sha256(rom), 'fceux': sha256(fceux)}, 'events': addresses,
+    return {'files': {'rom': sha256(rom), 'fceux': sha256(fceux), **game.extension_files()}, 'events': addresses,
             'recipe': game.recipe_sha256(s),
-            'config': digest({k: game.config.get(k) for k in ('events', 'gameplay_start', 'nes_colors')}),
-            'code': code_sha256(HERE / 'nes.py', SCRIPT, HERE / 'project.py', runner)}
+            'config': digest({k: game.config.get(k) for k in ('events', 'gameplay_start', 'nes_colors', 'extensions')}),
+            'code': code_sha256(HERE / 'nes.py', SCRIPT, HERE / 'project.py', runner,
+                                *[script for script, _ in game.nes_extensions()])}
 
 
 def compress(raw, packed):
@@ -89,6 +104,7 @@ def compress(raw, packed):
 def record(game, name, rom, addresses, fceux, redo=False):
     from fceux_process import run
     s = game.session(name)
+    deliverable = allow_unavailable(s)
     take = game.take_dir(name, 'nes')
     wanted = take_inputs(game, s, rom, addresses, fceux)
     if (take / 'capture.json').exists() and not redo:
@@ -111,11 +127,12 @@ def record(game, name, rom, addresses, fceux, redo=False):
         run(fceux, rom, SCRIPT, work, timeout=60 + longest / 100, sound_rate=RATE, config_entries=QUIET)
     except ValueError as error:
         raise SetupError(f'{name}: NES capture failed: {error}') from None
-    info = {}
-    palette = {}
+    info, palette, notes = {}, {}, {}
     for line in (work / 'capture.txt').read_text().splitlines():
         key, *rest = line.split()
-        if key == 'palette':
+        if key == 'note':   # key and value hex-encoded, so any text survives
+            notes[bytes.fromhex(rest[0]).decode(errors='replace')] = bytes.fromhex(rest[1] if len(rest) > 1 else '').decode(errors='replace')
+        elif key == 'palette':
             palette[str(int(rest[0]))] = [int(v) for v in rest[1:4]]
         else:
             info[key] = int(rest[0])
@@ -134,7 +151,8 @@ def record(game, name, rom, addresses, fceux, redo=False):
         anchors['gameplay_start'] = info['gameplay_start']
     capture = {'session': name, 'status': 'recorded', 'machine': 'nes', 'frames': frames, 'anchors': anchors,
                'input': [int(x) for x in (work / 'input.txt').read_text().split()], 'events': events,
-               'raw_frames_sha256': raw_sha, 'inputs': wanted, 'elapsed_seconds': round(time.monotonic() - started, 1),
+               'raw_frames_sha256': raw_sha, 'notes': notes, 'deliverable': deliverable,
+               'inputs': wanted, 'elapsed_seconds': round(time.monotonic() - started, 1),
                'provenance': provenance(rom, fceux, addresses)}
     capture['files_sha256'] = {f: sha256(take / f) for f in ('frames.gd.zst', 'audio.wav', 'apu.csv', 'palette.json')}
     if take_inputs(game, s, rom, addresses, fceux) != wanted:

@@ -70,18 +70,28 @@ def capture_inputs(game, binding, need_nes, need_gb):
 
 
 def plan(game, command, names):
-    """The sessions and clips a command covers, all validated before any work starts."""
+    """The sessions and clips a command covers, all validated before any work starts.
+
+    Without names, unavailable sessions and their clips are skipped.
+    """
     session_command = command in ('nes', 'gb', 'check')
     clip_command = command in ('deliver', 'side-by-side')
-    sessions = (names if session_command else []) or game.session_names()
+    named = session_command and names
+    sessions = [n for n in ((names if session_command else []) or game.session_names())
+                if named or not game.session(n).get('unavailable')]
     for n in sessions:
         game.session(n)
     clips = []
     if clip_command or command in ('after-capture', 'all', 'tools'):
-        clips = (names if clip_command else []) or [c['clip'] for c in game.clips()]
-        for c in clips:
-            game.session(game.clip(c)['session'])
+        named = clip_command and names
+        clips = [c for c in ((names if clip_command else []) or [c['clip'] for c in game.clips()])
+                 if named or not game.session(game.clip(c)['session']).get('unavailable')]
     return sessions, clips
+
+
+def skipped(game):
+    """Unavailable sessions and their reasons."""
+    return {n: game.session(n)['unavailable'] for n in game.session_names() if game.session(n).get('unavailable')}
 
 
 def main(argv=None):
@@ -135,6 +145,11 @@ def main(argv=None):
             from footage import side_by_side
             for c in clips:
                 side_by_side.make(game, c, a.redo)
+        unavailable = skipped(game) if not a.names and a.command != 'tools' else {}
+        if unavailable:
+            print(f'Skipped {len(unavailable)} unavailable session(s):', file=sys.stderr)
+            for n, why in unavailable.items():
+                print(f'  {n}: {why}', file=sys.stderr)
     except SetupError as error:
         print('error:', error, file=sys.stderr)
         return 2

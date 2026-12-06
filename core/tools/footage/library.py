@@ -31,6 +31,8 @@ def audit(game):
                 raise SetupError(f'{root}/{label}: not a clip in clips.json')
             c = recipes[label]
             check = current_check(game, c)
+            if not check.get('deliverable', True):
+                raise SetupError(f"{root}/{label}: session {c['session']} is not deliverable")
             if c['session'] not in verified:
                 for m in LIBRARY:
                     take = game.take_dir(c['session'], m)

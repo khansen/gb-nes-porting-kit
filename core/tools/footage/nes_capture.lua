@@ -72,6 +72,22 @@ local function input_for(f, start)
   return mask
 end
 
+-- Extensions (named in footage.json): each script returns a function that gets
+-- the session, its settings and these hooks. Notes go into the capture record;
+-- the check requires both machines' notes to agree.
+local frame_hooks, finish_hooks, notes = {}, {}, {}
+for _, ext in ipairs(config.extensions) do
+  local setup = dofile(ext.script)
+  setup({
+    session = config.session, settings = ext.settings, recipes = ext.recipes,
+    fail = function(message) failure = failure or message end,
+    note = function(key, value) notes[key] = tostring(value) end,
+    on_frame = function(fn) frame_hooks[#frame_hooks + 1] = fn end,      -- fn(frame, gameplay_start or nil)
+    on_finish = function(fn) finish_hooks[#finish_hooks + 1] = fn end,   -- fn() returns an error or nil
+  })
+  if failure then die(failure) end
+end
+
 -- The WAV starts before frame 1, as the audio check assumes.
 sound.recordwav(config.wav)
 emu.speedmode('maximum')
@@ -106,7 +122,14 @@ while true do
       die('gameplay did not start within '..config.limit..' frames')
     end
   end
+  for _, hook in ipairs(frame_hooks) do hook(frame, start) end
+  if failure then die(failure) end
   if last and frame >= last then break end
+end
+for _, hook in ipairs(finish_hooks) do
+  local problem = hook()
+  if problem then die(problem) end
+  if failure then die(failure) end
 end
 
 -- Two more frames flush the WAV writer before it is closed.
@@ -119,6 +142,8 @@ local info = assert(io.open(dir..'/capture.txt', 'w'))
 info:write('frames ', frame, '\n')
 if start then info:write('gameplay_start ', start, '\n') end
 for p, rgb in pairs(palette) do info:write('palette ', p, ' ', rgb, '\n') end
+local function hex(text) return (text:gsub('.', function(c) return string.format('%02x', c:byte()) end)) end
+for key, value in pairs(notes) do info:write('note ', hex(key), ' ', hex(value), '\n') end
 info:close()
 log('COMPLETE')
 trace:close()

@@ -319,6 +319,23 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(differing_pixels(b, a, []), 3)
             self.assertEqual(differing_pixels(b, a, [0]), 2)   # the unsampled colour may be shade 0
 
+    def test_marking_a_session_unavailable_stops_delivery_of_existing_takes(self):
+        from footage import checks, deliver, library
+        game = self.game
+        checks.check(game, 'play')
+        deliver.deliver(game, 'game')
+        deliver.deliver(game, 'opening')
+        path = game.recipes / 'sessions/play.json'
+        session = json.loads(path.read_text())
+        session['unavailable'] = 'now known to be wrong'
+        path.write_text(json.dumps(session))
+        checks.check(game, 'play')
+        self.assertFalse(load(game.output / 'takes/play/check.json')['deliverable'])
+        with self.assertRaises(SetupError):
+            deliver.deliver(game, 'game', redo=True)
+        with self.assertRaises(SetupError):
+            library.audit(game)
+
     def test_cut_outside_a_take_is_an_error(self):
         from footage import checks
         clips = json.loads((self.game.recipes / 'clips.json').read_text())

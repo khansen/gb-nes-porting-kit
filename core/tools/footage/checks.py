@@ -151,6 +151,10 @@ def inputs(game, s, nes, gb):
                                 'after_original_stopped': {'nes': a[-1] - a[end], 'gb': b[-1] - b[end]}
                                 if complete else None}
         result['events'] = events
+    if nes.get('notes') or gb.get('notes'):
+        # Facts the recipes' extensions report, such as a prepared state being applied.
+        result['notes_match'] = nes.get('notes', {}) == gb.get('notes', {})
+        result['notes'] = {'nes': nes.get('notes', {}), 'gb': gb.get('notes', {})}
     result['passed'] = all(v for k, v in result.items() if isinstance(v, bool)) and \
         all(e['match'] for e in result.get('events', {}).values())
     return result
@@ -301,7 +305,8 @@ def check(game, name, redo=False):
             raise SetupError(f'{name}: the {machine.upper()} take is {capture.get("status")}; record it again')
         verify_take(take, capture, machine)
     result = {'session': name, 'fingerprint': inputs_now,
-              'deliverable': bool(nes.get('deliverable', True) and gb.get('deliverable', True)),
+              'deliverable': bool(nes.get('deliverable', True) and gb.get('deliverable', True)
+                                  and not s.get('unavailable')),
               'audio': nes_audio(nes_take, nes['frames']), 'inputs': inputs(game, s, nes, gb)}
     shade = ShadeMap(load(nes_take / 'palette.json'), game.nes_colors)
     result['anchors'] = screen_anchors.resolve(game, s, nes_take, gb_take, nes, gb, shade)

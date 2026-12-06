@@ -124,7 +124,7 @@ class ConfigurationTests(unittest.TestCase):
                                             {'name': 'paint', 'pc': PAINT, 'action': 'replace_a', 'values': [RED, GREEN]}])
         self.assertEqual(config['start'], {'event': 'tick', 'occurrence': 1, 'plus': 2})
         self.assertEqual(len(config['masks']), AFTER)
-        self.assertEqual(nes.lua({'a': [1, 'x'], 'b': True}), '{a={1,"x"},b=true}')
+        self.assertEqual(nes.lua({'a': [1, 'x'], 'b': True}), '{["a"]={1,"x"},["b"]=true}')
         boot = nes.capture_config(self.game, self.game.session('boot'), {'tick': TICK, 'paint': PAINT}, '/w.wav')
         self.assertEqual((boot['frames'], boot['events'][1]['values']), (240, []))
 
@@ -325,6 +325,166 @@ class SameBoyCaptureTests(unittest.TestCase):
                 pcm = array.array('h', w.readframes(w.getnframes()))
             self.assertGreaterEqual(len(pcm) // 2, sum(spans))   # plus two trailing frames
             self.assertGreater(max(abs(v) for v in pcm), 1000)   # the boot chime
+
+
+
+EXTENSION = '''return function(api)
+  local seen = nil
+  api.on_frame(function(frame, start)
+    if start and frame == start then seen = frame; api.note('start_frame', frame) end
+  end)
+  api.on_finish(function()
+    api.note('label', api.settings.label .. ' ' .. api.session.name)
+    api.note('a key', 'two words\\nand a second line')
+    if api.settings.fail then return 'asked to fail' end
+    if api.settings.fail_quietly then api.fail('failed through api.fail') end
+    if not seen then return 'gameplay start not seen' end
+  end)
+end
+'''
+
+
+def with_extension(root, settings):
+    (root / 'recipes').mkdir(parents=True)
+    (root / 'recipes/ext.lua').write_text(EXTENSION)
+    return demo(root, {**CONFIG, 'extensions': {'nes': [{'script': 'ext.lua', 'settings': settings}]}})
+
+
+class ExtensionTests(unittest.TestCase):
+    def test_lua_configuration_carries_session_and_extensions(self):
+        self.assertEqual(nes.lua({'x y': None, 'n': [1]}), '{["x y"]=nil,["n"]={1}}')
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            game = with_extension(root, {'label': 'demo'})
+            config = nes.capture_config(game, game.session('play'), {'tick': TICK, 'paint': PAINT}, '/w.wav')
+            self.assertEqual(config['session']['paints'], [RED, GREEN])
+            self.assertNotIn('masks_path', config['session'])
+            self.assertEqual(config['extensions'], [{'script': str(root / 'recipes/ext.lua'), 'settings': {'label': 'demo'},
+                                                     'recipes': str(root / 'recipes')}])
+
+    def test_extensions_must_exist_in_the_recipe_folder(self):
+        for extensions in ({'nes': [{'script': 'missing.lua'}]}, {'nes': None}, {'nes': [{'script': '../outside.lua'}]},
+                           {'nes': [{'script': '/etc/hosts'}]}):
+            with self.subTest(extensions=extensions), tempfile.TemporaryDirectory() as d:
+                (Path(d) / 'outside.lua').write_text('return function() end')
+                with self.assertRaises(SetupError):
+                    demo(Path(d), {**CONFIG, 'extensions': extensions})
+
+    def test_lua_strings_survive_any_text(self):
+        self.assertEqual(nes.lua('a"b\\c\nd—'), '"a\\034b\\092c\\010d\\226\\128\\148"')
+        self.assertEqual(nes.lua(1.5), '1.5')
+
+    def test_files_named_by_extension_settings_are_part_of_the_take(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            (root / 'recipes').mkdir(parents=True)
+            (root / 'recipes/ext.lua').write_text(EXTENSION)
+            (root / 'recipes/symbols.lua').write_text('return {}')
+            game = demo(root, {**CONFIG, 'extensions': {'nes': [{'script': 'ext.lua', 'settings': {'symbols': 'symbols.lua', 'label': 'x'}}]}})
+            files = game.extension_files()
+            self.assertEqual(list(files), ['symbols=symbols.lua'])
+            (root / 'recipes/symbols.lua').write_text('return {changed = 1}')
+            self.assertNotEqual(game.extension_files(), files)
+
+    def test_notes_must_agree_between_machines(self):
+        from footage import checks
+        with tempfile.TemporaryDirectory() as d:
+            game = demo(Path(d))
+            s = game.session('boot')
+            capture = {'frames': 240, 'anchors': {'power_on': 0}, 'input': [0] * 240, 'events': {}}
+            same = checks.inputs(game, s, {**capture, 'notes': {'a': '1'}}, {**capture, 'notes': {'a': '1'}})
+            differ = checks.inputs(game, s, {**capture, 'notes': {'a': '1'}}, {**capture, 'notes': {'a': '2'}})
+            self.assertEqual((same['passed'], differ['passed']), (True, False))
+            self.assertNotIn('notes_match', checks.inputs(game, s, capture, capture))
+
+
+class DriverHookTests(unittest.TestCase):
+    def test_driver_hooks_run_and_notes_are_kept(self):
+        class Hooked(FakeDriver):
+            def __init__(self):
+                super().__init__()
+                self.calls = []
+
+            def on_frame(self, frame, start):
+                self.calls.append((frame, start))
+
+            def finish(self):
+                self.finished = True
+
+            def notes(self):
+                return {'count': len(self.calls)}
+        with tempfile.TemporaryDirectory() as d:
+            game = demo(Path(d))
+            driver = Hooked()
+            out = Path(d) / 'take'
+            out.mkdir()
+            result = gb.capture(game, game.session('play'), driver, FakeTap(driver), out / 'shades', out / 'audio.wav')
+            self.assertTrue(driver.finished)
+            self.assertEqual(result['notes'], {'count': str(result['frames'])})
+            self.assertEqual(driver.calls[9], (10, 12))   # gameplay start known once the first tick happened
+
+    def test_driver_is_found_in_the_recipe_folder_first(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            game = demo(root, {**CONFIG, 'gb_driver': 'recipe_driver:Driver'})
+            (root / 'recipes/recipe_driver.py').write_text('class Driver:\n    sources = []\n')
+            self.assertEqual(gb.driver_class(game).__module__, 'recipe_driver')
+
+
+class UnavailableTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.dir.name)
+        self.game = demo(self.root)
+        path = self.root / 'recipes/sessions/play.json'
+        session = json.loads(path.read_text())
+        session['unavailable'] = 'needs a hook this candidate lacks'
+        path.write_text(json.dumps(session))
+        (self.root / 'recipes/clips.json').write_text(json.dumps([
+            {'clip': 'b', 'title': 'B', 'setup': 'none', 'session': 'boot', 'cut': {'from': ['power_on', 1], 'to': ['power_on', 9]}},
+            {'clip': 'p', 'title': 'P', 'setup': 'none', 'session': 'play', 'cut': {'from': ['power_on', 1], 'to': ['power_on', 9]}}]))
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_commands_without_names_skip_unavailable_sessions_and_clips(self):
+        from footage import record
+        self.assertEqual(record.plan(self.game, 'all', []), (['boot'], ['b']))
+        self.assertEqual(record.plan(self.game, 'nes', ['play'])[0], ['play'])
+        self.assertEqual(record.skipped(self.game), {'play': 'needs a hook this candidate lacks'})
+
+    def test_unavailable_sessions_are_recorded_only_on_request_and_never_delivered(self):
+        from footage.project import allow_unavailable
+        s = self.game.session('play')
+        with patch.dict(os.environ, {'FOOTAGE_ALLOW_UNAVAILABLE': ''}), self.assertRaisesRegex(SetupError, 'unavailable'):
+            allow_unavailable(s)
+        with patch.dict(os.environ, {'FOOTAGE_ALLOW_UNAVAILABLE': '1'}):
+            self.assertFalse(allow_unavailable(s))
+        self.assertTrue(allow_unavailable(self.game.session('boot')))
+        with patch.dict(os.environ, {'FOOTAGE_ALLOW_UNAVAILABLE': ''}), self.assertRaises(SetupError):
+            gb.record(self.game, 'play', self.root / 'gb.gb', self.root / 'lib', self.root / 'boot')
+
+
+@unittest.skipUnless(emulator('FCEUX_BIN') and shutil.which('zstd'), 'set FCEUX_BIN to a kit-built FCEUX')
+class FceuxExtensionTests(unittest.TestCase):
+    def test_extension_hooks_and_notes_in_a_real_capture(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(d)
+            game = with_extension(root, {'label': 'demo'})
+            rom, events = binding.load(game, root / 'binding.json')
+            fceux = Path(shutil.which(os.environ['FCEUX_BIN'])).resolve()
+            nes.record(game, 'play', rom, events, fceux)
+            capture = load(game.take_dir('play', 'nes') / 'capture.json')
+            self.assertEqual(capture['notes'], {'start_frame': str(capture['anchors']['gameplay_start']),
+                                                'label': 'demo play', 'a key': 'two words\nand a second line'})
+            failing = with_extension(root / 'again', {'label': 'demo', 'fail': True})
+            rom, events = binding.load(failing, root / 'again/binding.json')
+            with self.assertRaisesRegex(SetupError, 'asked to fail'):
+                nes.record(failing, 'play', rom, events, fceux)
+            quiet = with_extension(root / 'third', {'label': 'demo', 'fail_quietly': True})
+            rom, events = binding.load(quiet, root / 'third/binding.json')
+            with self.assertRaisesRegex(SetupError, 'failed through api.fail'):
+                nes.record(quiet, 'play', rom, events, fceux)
 
 
 if __name__ == '__main__':

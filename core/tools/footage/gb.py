@@ -6,6 +6,10 @@ driver plays controller input alone. A driver provides cpu (a DmgFrames),
 advance(mask) -> shades, counts() -> {event: occurrences so far} and close().
 An optional class attribute `sources` lists the files that determine its
 behaviour (default: its own module), so takes are re-recorded when they change.
+Optional methods: on_frame(frame, gameplay_start or None) after every frame;
+finish(), which raises if the session was not played as recorded; and notes(),
+which returns facts that must agree with the NES capture's notes.
+A driver is looked up in the recipe folder first, then in the pack's tools/.
 """
 import array
 import ctypes as C
@@ -18,7 +22,7 @@ from pathlib import Path
 
 from footage.files import SetupError, changed, code_sha256, digest, dump, load, sha256
 from footage.media import RATE
-from footage.project import kit_state, parse_tape, require_power_on_tape, tape_mask
+from footage.project import allow_unavailable, kit_state, parse_tape, require_power_on_tape, tape_mask
 
 HERE = Path(__file__).parent
 START_LIMIT = 6000
@@ -89,9 +93,14 @@ def driver_class(game):
     if not spec:
         return ControllerDriver
     module, _, name = spec.partition(':')
-    tools = str(game.root / 'tools')
-    if tools not in sys.path:
-        sys.path.insert(0, tools)
+    folders = (str(game.root / 'tools'), str(game.recipes))
+    for folder in folders:   # the recipe folder ends up first
+        if folder in sys.path:
+            sys.path.remove(folder)
+        sys.path.insert(0, folder)
+    loaded = sys.modules.get(module)
+    if loaded is not None and str(Path(getattr(loaded, '__file__', '') or '').parent) not in folders:
+        del sys.modules[module]   # a same-named driver from another recipe folder
     try:
         return getattr(importlib.import_module(module), name)
     except (ImportError, AttributeError) as error:
@@ -127,15 +136,21 @@ def capture(game, s, driver, tap, shades, wav):
                     last = start + s['frames_after_start']
                 elif frame >= START_LIMIT:
                     raise SetupError(f"{s['name']}: gameplay did not start within {START_LIMIT} frames on the Game Boy")
+            if hasattr(driver, 'on_frame'):
+                driver.on_frame(frame, start)
             if last is not None and frame >= last:
                 break
         for _ in range(2):   # trailing audio, as on the NES
             driver.advance(0)
             out.writeframesraw(tap.take().tobytes())
+    if hasattr(driver, 'finish'):
+        driver.finish()
     anchors = {'power_on': 0}
     if start is not None:
         anchors['gameplay_start'] = start
-    return {'frames': frame, 'anchors': anchors, 'input': applied, 'events': events, 'samples_per_frame': samples}
+    notes = {str(k): str(v) for k, v in driver.notes().items()} if hasattr(driver, 'notes') else {}
+    return {'frames': frame, 'anchors': anchors, 'input': applied, 'events': events, 'samples_per_frame': samples,
+            'notes': notes}
 
 
 def driver_sources(driver):
@@ -158,6 +173,7 @@ def take_inputs(game, s, gb_rom, library, boot, driver):
 
 def record(game, name, gb_rom, library, boot, redo=False):
     s = game.session(name)
+    deliverable = allow_unavailable(s)
     take = game.take_dir(name, 'gb')
     driver = driver_class(game)
     check_library(library)
@@ -183,7 +199,8 @@ def record(game, name, gb_rom, library, boot, redo=False):
         machine.close()
     if take_inputs(game, s, gb_rom, library, boot, driver) != wanted:
         raise RuntimeError('an input changed during the recording')
-    capture_record = {'session': name, 'status': 'recorded', 'machine': 'gb', **result, 'inputs': wanted,
+    capture_record = {'session': name, 'status': 'recorded', 'machine': 'gb', **result, 'deliverable': deliverable,
+                      'inputs': wanted,
                       'elapsed_seconds': round(time.monotonic() - started, 1),
                       'files_sha256': {f: sha256(take / f) for f in ('shades', 'audio.wav')},
                       'provenance': {**kit_state(), 'gb_rom_sha256': wanted['files']['gb_rom'],

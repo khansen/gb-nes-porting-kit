@@ -61,9 +61,19 @@ class Game:
             check_event_anchor(start, events, 'footage.json: gameplay_start')
         require(events == {} or isinstance(c.get('interface'), str),
                 'footage.json: interface must name the replay interface that bindings follow')
+        extensions = c.get('extensions', {})
+        require(isinstance(extensions, dict) and set(extensions) <= {'nes'}
+                and isinstance(extensions.get('nes', []), list),
+                'footage.json: extensions may name only a list of nes scripts')
+        for ext in extensions.get('nes', []):
+            script = ext.get('script') if isinstance(ext, dict) else None
+            inside = (isinstance(script, str) and not Path(script).is_absolute()
+                      and (self.recipes / script).resolve().is_relative_to(self.recipes.resolve()))
+            require(inside and (self.recipes / script).is_file() and isinstance(ext.get('settings', {}), dict),
+                    'footage.json: each nes extension needs a script in the recipe folder and optional settings')
         driver = c.get('gb_driver')
         require(driver is None or (isinstance(driver, str) and re.fullmatch(r'[A-Za-z_]\w*:[A-Za-z_]\w*', driver)),
-                'footage.json: gb_driver must be module:Class, from the pack\'s tools/ folder')
+                'footage.json: gb_driver must be module:Class, from the recipe folder or the pack\'s tools/ folder')
 
     @property
     def nes_colors(self):
@@ -85,6 +95,8 @@ class Game:
         require(s.get('name') == name, f'{path}: name must be {name!r}')
         require(s.get('kind') in ('controller', 'gameplay'), f'{path}: kind must be controller or gameplay')
         parse_tape(s.get('menu_tape', ''))
+        require(s.get('unavailable') is None or (isinstance(s['unavailable'], str) and s['unavailable']),
+                f'{path}: unavailable must give the reason')
         if s['kind'] == 'controller':
             require(type(s.get('frames')) is int and s['frames'] > 0, f'{path}: frames must be a positive count')
         else:
@@ -112,6 +124,20 @@ class Game:
                     f'{path}: anchor {name} needs {{"screen": {{"gb_frame": N}}, "after": an earlier anchor}}')
             known.append(name)
         return s
+
+    def nes_extensions(self):
+        """The NES extension scripts (absolute paths) and their settings."""
+        return [(self.recipes / ext['script'], ext.get('settings', {}))
+                for ext in self.config.get('extensions', {}).get('nes', [])]
+
+    def extension_files(self):
+        """Files the extension settings name, relative to the recipe folder; takes depend on them."""
+        out = {}
+        for _, settings in self.nes_extensions():
+            for key, value in settings.items():
+                if isinstance(value, str) and (self.recipes / value).is_file():
+                    out[f'{key}={value}'] = sha256(self.recipes / value)
+        return out
 
     def masks(self, s):
         values = [int(x) for x in s['masks_path'].read_text().split()]
@@ -155,6 +181,14 @@ class Game:
 
     def take_dir(self, session, machine):
         return self.output / 'takes' / session / machine
+
+
+def allow_unavailable(s):
+    """An unavailable session is captured only on request, and never delivered."""
+    if s.get('unavailable') and os.environ.get('FOOTAGE_ALLOW_UNAVAILABLE') != '1':
+        raise SetupError(f"{s['name']} is unavailable: {s['unavailable']} "
+                         '(FOOTAGE_ALLOW_UNAVAILABLE=1 records it as a take that is never delivered)')
+    return not s.get('unavailable')
 
 
 def kit_state():

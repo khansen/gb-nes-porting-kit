@@ -77,13 +77,18 @@ A recipe folder holds `footage.json`, `sessions/` and `clips.json`.
 | `events` | Replay events, each with its NES action: `count`, or `replace_a` with `values` naming the session list that supplies CPU A |
 | `gameplay_start` | An event anchor, for example `{"event": "play_update", "occurrence": 1, "plus": 6}` |
 | `compare` | Per event: `all` (counts agree on every frame from gameplay start) or `until_original_stops` (up to the original's last occurrence) |
-| `gb_driver` | Optional `module:Class` in the pack's `tools/` that plays the original ROM with the same events. Without it, the original gets controller input only. |
+| `gb_driver` | Optional `module:Class` that plays the original ROM with the same events, looked up in the recipe folder first, then in the pack's `tools/`. Without it, the original gets controller input only. |
+| `extensions` | Optional `{"nes": [{"script": "file.lua", "settings": {...}}]}`: Lua scripts in the recipe folder that the NES capture loads; see [extensions](#extensions) |
 
 The NES game area is the pack's `viewport`.
 
 **Sessions:**
 - Each session is played once on each machine, from power-on.
 - A `controller` session has a `menu_tape` and a number of `frames`.
+- `"unavailable": "reason"` marks a session the candidate cannot record yet.
+  - Commands without names skip it and its clips, and list the reason.
+  - With `FOOTAGE_ALLOW_UNAVAILABLE=1`, naming it records a take marked
+    `deliverable: false`: it can be checked but never delivered.
 - A `gameplay` session also has the following. Input switches from the menu
   tape to the mask tape after gameplay starts.
   - `frames_after_start`;
@@ -159,7 +164,29 @@ off, and sound at 48 kHz.
   - optionally, a `sources` class attribute listing the files that determine
     its behaviour (by default, its own module).
 
-  It applies the same event semantics as the NES binding.
+  It applies the same event semantics as the NES binding. Optionally, a driver
+  also provides:
+  - `on_frame(frame, gameplay_start)`, called after every frame
+    (`gameplay_start` is `None` until it is known);
+  - `finish()`, which raises if the session was not played as recorded;
+  - `notes()`, which returns facts for the [notes check](#checks).
+
+### Extensions
+
+Recipes that need more than the replay events, such as a private reference
+implementation's own hooks, name NES Lua scripts under `extensions`. Each script
+returns a function, which the capture calls once before frame 1 with a table:
+
+| Field | Meaning |
+| --- | --- |
+| `session` | The session's JSON |
+| `settings`, `recipes` | The extension's settings, and the recipe folder (for relative paths) |
+| `on_frame(fn)` | `fn(frame, gameplay_start)` runs after every frame; `gameplay_start` is `nil` until it is known |
+| `on_finish(fn)` | `fn()` runs after the last frame and may return an error message |
+| `note(key, value)` | Records a fact in the take's `notes` |
+| `fail(message)` | Stops the capture with that message |
+
+Takes record the scripts and settings, so a change records the take again.
 
 **Out of date.** A take is recorded again when any of these changes: the ROM,
 the emulator, the binding's addresses, the session's recipe, `footage.json`, the
@@ -200,6 +227,8 @@ power-on for a controller session, or gameplay start plus
 - **Takes.** Each media file matches the hash in its `capture.json`.
 - **Input.** Each take covers the whole session, both machines applied exactly
   the recipe's input on every frame, and each compared event agrees under its rule.
+- **Notes.** If either take has notes, from extensions or the Game Boy driver,
+  both takes' notes must be identical.
 
 **Reported, not failed:**
 - for each clip, the frames whose pictures differ, compared by game shade;
