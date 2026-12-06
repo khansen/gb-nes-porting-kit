@@ -1,0 +1,29 @@
+{
+ "schema": 1,
+ "interface": "tetris-replay/0",
+ "nes_colors": [
+  57,
+  39,
+  28,
+  15
+ ],
+ "events": {
+  "piece_choice": {
+   "nes": "replace_a",
+   "values": "choices"
+  },
+  "play_update": {
+   "nes": "count"
+  }
+ },
+ "gameplay_start": {
+  "event": "play_update",
+  "occurrence": 1,
+  "plus": 6
+ },
+ "compare": {
+  "piece_choice": "all",
+  "play_update": "until_original_stops"
+ },
+ "gb_driver": "footage_driver:TetrisDriver"
+}

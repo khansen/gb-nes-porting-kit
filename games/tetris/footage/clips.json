@@ -1,0 +1,226 @@
+[
+ {
+  "clip": "01_copyright",
+  "title": "Copyright and opening",
+  "setup": "Controller input only.",
+  "session": "00_boot",
+  "cut": {
+   "from": [
+    "copyright",
+    -5
+   ],
+   "to": [
+    "title",
+    90
+   ]
+  }
+ },
+ {
+  "clip": "02_title",
+  "title": "Complete title sequence",
+  "setup": "Controller input only.",
+  "session": "00_boot",
+  "cut": {
+   "from": [
+    "title",
+    -61
+   ],
+   "to": [
+    "demo_a",
+    59
+   ]
+  }
+ },
+ {
+  "clip": "03_attract_a",
+  "title": "Attract demo A",
+  "setup": "Controller input only.",
+  "session": "00_boot",
+  "cut": {
+   "from": [
+    "demo_a_moving",
+    -71
+   ],
+   "to": [
+    "demo_a_late",
+    66
+   ]
+  }
+ },
+ {
+  "clip": "04_attract_b",
+  "title": "Attract demo B",
+  "setup": "Controller input only.",
+  "session": "00_boot",
+  "cut": {
+   "from": [
+    "demo_b",
+    -113
+   ],
+   "to": [
+    "demo_b_late",
+    66
+   ]
+  }
+ },
+ {
+  "clip": "05_type_music_menu",
+  "title": "Type/music menus",
+  "setup": "Controller input only.",
+  "session": "00_menus",
+  "cut": {
+   "from": [
+    "power_on",
+    650
+   ],
+   "to": [
+    "power_on",
+    2303
+   ]
+  }
+ },
+ {
+  "clip": "06_level_a",
+  "title": "Type-A level menu",
+  "setup": "Controller input only.",
+  "session": "00_menus",
+  "cut": {
+   "from": [
+    "power_on",
+    2183
+   ],
+   "to": [
+    "power_on",
+    2960
+   ]
+  }
+ },
+ {
+  "clip": "07_level_b_height",
+  "title": "Type-B level/height menu",
+  "setup": "Controller input only.",
+  "session": "00_menus",
+  "cut": {
+   "from": [
+    "power_on",
+    3060
+   ],
+   "to": [
+    "power_on",
+    4100
+   ]
+  }
+ },
+ {
+  "clip": "08_music_a",
+  "title": "Music A \u00b7 level select and gameplay",
+  "setup": "Chosen piece sequence; identical controller input on both machines.",
+  "session": "08_music_a",
+  "cut": {
+   "from": [
+    "gameplay_start",
+    -88
+   ],
+   "to": [
+    "gameplay_start",
+    3599
+   ]
+  }
+ },
+ {
+  "clip": "09_music_b",
+  "title": "Music B \u00b7 level select and gameplay",
+  "setup": "Chosen piece sequence; identical controller input on both machines.",
+  "session": "09_music_b",
+  "cut": {
+   "from": [
+    "gameplay_start",
+    -68
+   ],
+   "to": [
+    "gameplay_start",
+    2699
+   ]
+  }
+ },
+ {
+  "clip": "10_music_c",
+  "title": "Music C \u00b7 level select and gameplay",
+  "setup": "Chosen piece sequence; identical controller input on both machines.",
+  "session": "10_music_c",
+  "cut": {
+   "from": [
+    "gameplay_start",
+    -68
+   ],
+   "to": [
+    "gameplay_start",
+    2699
+   ]
+  }
+ },
+ {
+  "clip": "13_preview_toggle",
+  "title": "Preview hide/show",
+  "setup": "Chosen piece sequence; identical controller input on both machines.",
+  "session": "10_music_c",
+  "cut": {
+   "from": [
+    "gameplay_start",
+    780
+   ],
+   "to": [
+    "gameplay_start",
+    1380
+   ]
+  }
+ },
+ {
+  "clip": "14_pause",
+  "title": "Pause/resume",
+  "setup": "Chosen piece sequence; identical controller input on both machines.",
+  "session": "08_music_a",
+  "cut": {
+   "from": [
+    "gameplay_start",
+    3480
+   ],
+   "to": [
+    "gameplay_start",
+    3990
+   ]
+  }
+ },
+ {
+  "clip": "15_fast_play",
+  "title": "Level-9 play",
+  "setup": "Chosen piece sequence; identical controller input on both machines.",
+  "session": "15_fast_play",
+  "cut": {
+   "from": [
+    "gameplay_start",
+    0
+   ],
+   "to": [
+    "gameplay_start",
+    1200
+   ]
+  }
+ },
+ {
+  "clip": "18_height_0",
+  "title": "Type-B starting height 0",
+  "setup": "Chosen piece sequence; identical controller input on both machines.",
+  "session": "18_height_0",
+  "cut": {
+   "from": [
+    "gameplay_start",
+    0
+   ],
+   "to": [
+    "gameplay_start",
+    240
+   ]
+  }
+ }
+]

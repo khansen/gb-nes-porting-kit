@@ -54,6 +54,41 @@ Read [TESTING.md](TESTING.md#basic-gate) for what this gate does and does not
 cover. The [setup check](SETUP_CHECK.md) verifies the tools and the expected stub
 failure without requiring a working candidate.
 
+## Record comparison footage
+
+`footage/` holds recipes for 14 scenes, recorded from power-on on the candidate
+and on the original:
+- **Screens and menus:** the copyright and title screens, both demonstrations,
+  and the type/music, Type-A level and Type-B level/height menus.
+- **Gameplay:** Music A, B and C, preview toggle, pause, level-9 play and
+  Type-B starting height 0.
+
+Gameplay scenes play chosen pieces, which each clip's `setup` discloses, through
+the replay binding's `piece_choice` event. `play_update` finds where gameplay
+starts.
+- **The screen and demonstration clips** are cut at screen anchors, so their
+  boundaries follow each machine's own timing.
+- **The menu clips** are cut at fixed frames from power-on, matching the menu
+  tape's fixed presses.
+
+```sh
+make GAME=tetris footage BINDING=/path/to/candidate.json \
+  GB_ROM=/path/to/original.gb FCEUX_BIN=/path/to/kit-built/fceux
+```
+
+**Inputs and output.**
+- The binding is the same `tetris-replay/0` binding the gameplay pilot uses.
+- FCEUX must be the kit's build, which can record WAV audio; see
+  [FCEUX for automation](../../docs/TESTING.md#fceux-for-automation).
+- Output goes to `build/footage/tetris/`. See
+  [comparison footage](../../docs/FOOTAGE.md) for the steps and files.
+- `tools/footage_driver.py` plays the original ROM with the same events.
+
+**Not included:** scenes that need Type-B garbage or late-game situations. These
+are higher starting heights, line clears, level-up, game over, name entry,
+Type-B finishes and the rocket endings. The footage is evidence for viewing
+and editing, not acceptance.
+
 ## Research sources
 
 - [alexsteb/tetris_disassembly](https://github.com/alexsteb/tetris_disassembly/tree/b4bbceb3cc086121ab4fe9bf4dad6752fe956ec0),

@@ -1,0 +1,50 @@
+{
+ "name": "00_boot",
+ "kind": "controller",
+ "menu_tape": "",
+ "frames": 7600,
+ "anchors": {
+  "copyright": {
+   "screen": {
+    "gb_frame": 99
+   },
+   "after": "power_on"
+  },
+  "title": {
+   "screen": {
+    "gb_frame": 604
+   },
+   "after": "copyright"
+  },
+  "demo_a": {
+   "screen": {
+    "gb_frame": 2985
+   },
+   "after": "title"
+  },
+  "demo_a_moving": {
+   "screen": {
+    "gb_frame": 2995
+   },
+   "after": "demo_a"
+  },
+  "demo_a_late": {
+   "screen": {
+    "gb_frame": 4735
+   },
+   "after": "demo_a_moving"
+  },
+  "demo_b": {
+   "screen": {
+    "gb_frame": 5301
+   },
+   "after": "demo_a_late"
+  },
+  "demo_b_late": {
+   "screen": {
+    "gb_frame": 6455
+   },
+   "after": "demo_b"
+  }
+ }
+}
