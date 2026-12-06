@@ -1,0 +1,173 @@
+"""Record one session on the original Game Boy game in SameBoy: shades, stereo PCM and samples per frame.
+
+A game's original-ROM driver (footage.json "gb_driver", "module:Class" in the
+pack's tools/) plays its replay events. Without one, the controller-only
+driver plays controller input alone. A driver provides cpu (a DmgFrames),
+advance(mask) -> shades, counts() -> {event: occurrences so far} and close().
+"""
+import array
+import ctypes as C
+import importlib
+import shutil
+import sys
+import time
+import wave
+from pathlib import Path
+
+from footage.files import SetupError, changed, code_sha256, digest, dump, load, sha256
+from footage.media import RATE
+from footage.project import parse_tape, require_power_on_tape, tape_mask
+
+HERE = Path(__file__).parent
+START_LIMIT = 6000
+TAP_EXPORTS = ('GB_set_sample_rate', 'GB_apu_set_sample_callback', 'GB_debugger_set_disabled')
+
+
+class Sample(C.Structure):
+    _fields_ = [('left', C.c_int16), ('right', C.c_int16)]
+
+
+class PcmTap:
+    """SameBoy's stereo output at 48 kHz, collected frame by frame."""
+
+    def __init__(self, cpu):
+        lib = cpu.library
+        missing = [name for name in TAP_EXPORTS if not hasattr(lib, name)]
+        if missing:
+            raise SetupError('SAMEBOY_LIB lacks ' + ', '.join(missing) + '; relink it as docs/TESTING.md describes')
+        self.cpu, self.pcm = cpu, array.array('h')
+        lib.GB_debugger_set_disabled.argtypes = [C.c_void_p, C.c_bool]
+        lib.GB_set_sample_rate.argtypes = [C.c_void_p, C.c_uint]
+        lib.GB_apu_set_sample_callback.argtypes = [C.c_void_p, C.c_void_p]
+        lib.GB_debugger_set_disabled(cpu.instance, True)
+
+        def sample(_, value):
+            self.pcm.extend((value.contents.left, value.contents.right))
+        self.callback = C.CFUNCTYPE(None, C.c_void_p, C.POINTER(Sample))(sample)
+        lib.GB_set_sample_rate(cpu.instance, RATE)
+        lib.GB_apu_set_sample_callback(cpu.instance, self.callback)
+
+    def take(self):
+        data, self.pcm = self.pcm, array.array('h')
+        return data
+
+    def close(self):
+        if self.cpu.instance:
+            self.cpu.library.GB_apu_set_sample_callback(self.cpu.instance, None)
+
+
+class ControllerDriver:
+    """The original game with controller input only; it reports no events."""
+
+    def __init__(self, library, boot, rom, session):
+        from sameboy_frames import DmgFrames
+        self.cpu = DmgFrames(library, boot, rom)
+
+    def advance(self, mask=0):
+        return self.cpu.advance(mask)
+
+    def counts(self):
+        return {}
+
+    def close(self):
+        self.cpu.close()
+
+
+def driver_class(game):
+    spec = game.config.get('gb_driver')
+    if not spec:
+        return ControllerDriver
+    module, _, name = spec.partition(':')
+    tools = str(game.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    try:
+        return getattr(importlib.import_module(module), name)
+    except (ImportError, AttributeError) as error:
+        raise SetupError(f'footage.json: gb_driver {spec!r} cannot be loaded: {error}') from None
+
+
+def capture(game, s, driver, tap, shades, wav):
+    """Play a session from power-on; write shades and PCM; return the per-frame record."""
+    items = parse_tape(s.get('menu_tape', ''))
+    require_power_on_tape(s['name'], items)
+    gameplay = s['kind'] == 'gameplay'
+    masks = game.masks(s) if gameplay else []
+    rule = game.config.get('gameplay_start') if gameplay else None
+    frame, start, last = 0, None, None if gameplay else s['frames']
+    applied, samples, events = [], [], {name: [] for name in game.config.get('events', {})}
+    with open(shades, 'wb') as raw, wave.open(str(wav), 'wb') as out:
+        out.setparams((2, 2, RATE, 0, 'NONE', 'not compressed'))
+        while True:
+            f = frame + 1
+            mask = masks[f - start - 1] if start is not None and f > start else tape_mask(items, {'power_on': 0}, f)
+            raw.write(driver.advance(mask))
+            frame = f
+            pcm = tap.take()
+            out.writeframesraw(pcm.tobytes())
+            applied.append(mask)
+            samples.append(len(pcm) // 2)
+            counts = driver.counts()
+            for name in events:
+                events[name].append(counts.get(name, 0))
+            if rule and start is None:
+                if counts.get(rule['event'], 0) >= rule.get('occurrence', 1):
+                    start = frame + rule.get('plus', 0)
+                    last = start + s['frames_after_start']
+                elif frame >= START_LIMIT:
+                    raise SetupError(f"{s['name']}: gameplay did not start within {START_LIMIT} frames on the Game Boy")
+            if last is not None and frame >= last:
+                break
+        for _ in range(2):   # trailing audio, as on the NES
+            driver.advance(0)
+            out.writeframesraw(tap.take().tobytes())
+    anchors = {'power_on': 0}
+    if start is not None:
+        anchors['gameplay_start'] = start
+    return {'frames': frame, 'anchors': anchors, 'input': applied, 'events': events, 'samples_per_frame': samples}
+
+
+def take_inputs(game, s, gb_rom, library, boot):
+    """Everything that determines a Game Boy take; a change makes the take out of date."""
+    code = [HERE / 'gb.py', HERE / 'project.py']
+    spec = game.config.get('gb_driver')
+    if spec:
+        code.append(game.root / 'tools' / (spec.partition(':')[0] + '.py'))
+    return {'files': {'gb_rom': sha256(gb_rom), 'sameboy_lib': sha256(library), 'sameboy_boot': sha256(boot)},
+            'recipe': game.recipe_sha256(s),
+            'config': digest({k: game.config.get(k) for k in ('events', 'gameplay_start', 'gb_driver')}),
+            'code': code_sha256(*code)}
+
+
+def record(game, name, gb_rom, library, boot, redo=False):
+    s = game.session(name)
+    take = game.take_dir(name, 'gb')
+    wanted = take_inputs(game, s, gb_rom, library, boot)
+    if (take / 'capture.json').exists() and not redo:
+        stale = changed(load(take / 'capture.json').get('inputs'), wanted)
+        if not stale:
+            print(name, 'GB already recorded; pass --redo to replace it', flush=True)
+            return
+        print(name, 'GB take is out of date (changed: ' + ', '.join(stale) + '); recording it again', flush=True)
+    if take.exists():
+        shutil.rmtree(take)
+    take.mkdir(parents=True)
+    started = time.monotonic()
+    driver = driver_class(game)(library, boot, gb_rom, s)
+    tap = None
+    try:
+        tap = PcmTap(driver.cpu)
+        result = capture(game, s, driver, tap, take / 'shades', take / 'audio.wav')
+    finally:
+        if tap:
+            tap.close()
+        driver.close()
+    if take_inputs(game, s, gb_rom, library, boot) != wanted:
+        raise RuntimeError('an input changed during the recording')
+    capture_record = {'session': name, 'status': 'recorded', 'machine': 'gb', **result, 'inputs': wanted,
+                      'elapsed_seconds': round(time.monotonic() - started, 1),
+                      'files_sha256': {f: sha256(take / f) for f in ('shades', 'audio.wav')},
+                      'provenance': {'gb_rom_sha256': wanted['files']['gb_rom'],
+                                     'sameboy_lib': str(library), 'sameboy_boot': str(boot)}}
+    dump(take / 'capture.json', capture_record)
+    print(name, 'GB recorded:', result['frames'], 'frames', flush=True)

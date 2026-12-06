@@ -10,23 +10,27 @@ It works for any game pack that provides recipes. The footage is evidence for
 viewing and editing, not acceptance: picture differences are reported, not
 failed.
 
-**Status: the capture step is not yet available.** The commands below work on
-takes in the [take format](#takes). Capture in FCEUX and SameBoy is being added.
-
 ## Commands
 
 ```sh
-python3 core/tools/footage/record.py --game <game> after-capture
+export FCEUX_BIN=/path/to/kit-built/fceux GB_ROM=/path/to/original.gb
+export SAMEBOY_LIB=/path/to/libsameboy SAMEBOY_BOOT=/path/to/dmg_boot.bin
+python3 core/tools/footage/record.py --game <game> --binding candidate.json tools
+python3 core/tools/footage/record.py --game <game> --binding candidate.json all
 ```
 
 | Command | Does |
 | --- | --- |
+| `tools` | Checks every input and prints where output goes |
+| `nes [SESSION ...]` | Records sessions on the NES candidate in FCEUX |
+| `gb [SESSION ...]` | Records sessions on the original game in SameBoy |
 | `check [SESSION ...]` | Checks NES audio, input and events, and compares pictures |
 | `deliver [CLIP ...]` | Cuts, encodes and verifies clips |
 | `audit` | Re-verifies every delivered clip |
 | `pages` | Writes `INDEX.md`, `WATCH.html` and contact sheets |
 | `side-by-side [CLIP ...]` | Renders and verifies comparison videos |
-| `after-capture` | All of the above, in order |
+| `after-capture` | `check`, `deliver`, `audit`, `pages` and `side-by-side`, in order |
+| `all` | `nes` and `gb`, then `after-capture` |
 
 **Names and redoing:**
 - Without names, a command covers every session or clip.
@@ -36,8 +40,16 @@ python3 core/tools/footage/record.py --game <game> after-capture
 
 **Output** goes to `build/footage/<game>/`, or to `FOOTAGE_DIR` if it is set.
 
-**Requirements:** Python 3.10 or later with NumPy, and `ffmpeg`, `ffprobe` and
-`zstd` on `PATH`.
+**Requirements:**
+- Python 3.10 or later with NumPy, and `ffmpeg`, `ffprobe` and `zstd` on `PATH`.
+- For capture:
+  - the FCEUX that `core/tools/build_fceux.py` builds, selected with `FCEUX_BIN`
+    (see [FCEUX for automation](TESTING.md#fceux-for-automation));
+  - SameBoy, selected with `SAMEBOY_LIB` and `SAMEBOY_BOOT` (see
+    [SameBoy setup](TESTING.md#sameboy-setup));
+  - the pack's original ROM, as `GB_ROM`;
+  - the candidate's binding, given with `--binding` or `FOOTAGE_BINDING`.
+- The steps after capture need no emulator.
 
 ## Recipes
 
@@ -48,10 +60,12 @@ A recipe folder holds `footage.json`, `sessions/` and `clips.json`.
 | Key | Meaning |
 | --- | --- |
 | `schema` | `1` |
+| `interface` | The replay interface a binding must name, such as `tetris-replay/0` |
 | `nes_colors` | NES palette index for each Game Boy shade, lightest first |
 | `events` | Replay events, each with its NES action: `count`, or `replace_a` with `values` naming the session list that supplies CPU A |
 | `gameplay_start` | An event anchor, for example `{"event": "play_update", "occurrence": 1, "plus": 6}` |
 | `compare` | Per event: `all` (counts agree on every frame from gameplay start) or `until_original_stops` (up to the original's last occurrence) |
+| `gb_driver` | Optional `module:Class` in the pack's `tools/` that plays the original ROM with the same events. Without it, the original gets controller input only. |
 
 The NES game area is the pack's `viewport`.
 
@@ -67,7 +81,7 @@ The NES game area is the pack's `viewport`.
     means the event must not occur in that session.
 
 **Tapes:**
-- Tape items are `[anchor+]frame:keys[:hold]`.
+- Tape items are `frame:keys[:hold]`, with frames counted from power-on.
 - Keys: `A`, `B`, `s` (Select), `S` (Start), `U`, `D`, `L` and `R`.
 - `hold` defaults to 3 frames.
 - Mask bits: Right 1, Left 2, Up 4, Down 8, A 16, B 32, Select 64, Start 128.
@@ -83,6 +97,48 @@ The NES game area is the pack's `viewport`.
   separate cuts on each machine, put those objects under `nes` and `gb`.
 - Prefer anchors to per-machine frame numbers: another implementation's
   timing will differ.
+
+## Capture
+
+Both machines play each session from power-on with the same input:
+- the menu tape until gameplay starts;
+- then one mask per frame.
+
+Gameplay starts on the first frame on which the `gameplay_start` event reaches
+its occurrence, plus its offset. It is found while recording, since the input
+switches there. If it has not happened by frame 6000, the capture fails.
+
+**NES (`nes`).** FCEUX runs the binding's ROM in a throwaway directory, at
+maximum speed, with its own configuration: on-screen messages and counters
+off, and sound at 48 kHz.
+- **WAV.** FCEUX's own WAV output starts before frame 1. Two extra frames at
+  the end flush it.
+- **Each frame:** the applied input, the displayed picture, the four channel
+  volumes and the count of each event.
+- **Events** act at the binding's CPU addresses.
+  - `count` counts each execution.
+  - `replace_a` gives CPU A the session's next value, cycling through the list.
+    With an empty list, the event must not occur.
+- **Palette.** The capture samples `emu.getscreenpixel` to learn which RGB
+  colour each palette index produces: densely until all four game shades have
+  been seen, then occasionally.
+- **Frames** are compressed with zstd and must decompress to the recording.
+
+**Game Boy (`gb`).** SameBoy runs the original ROM through the game's driver.
+- **Each frame:** the shades, SameBoy's 48 kHz stereo output, the number of
+  samples in that frame and the count of each event. Two extra frames of audio
+  follow, as on the NES.
+- **A driver** (`gb_driver`) provides:
+  - `cpu`, its `DmgFrames`;
+  - `advance(mask)`, which returns the shades;
+  - `counts()`, which returns the occurrences of each event so far;
+  - `close()`.
+
+  It applies the same event semantics as the NES binding.
+
+**Out of date.** A take is recorded again when any of these changes: the ROM,
+the emulator, the binding's addresses, the session's recipe, `footage.json` or
+the capture code.
 
 ## Takes
 

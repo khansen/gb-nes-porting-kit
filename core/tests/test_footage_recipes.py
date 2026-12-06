@@ -14,7 +14,7 @@ from footage.media import GB_FPS, NES_FPS, RATE, timestamp_filter
 from footage.project import Game, cut_frames, parse_tape, tape_mask
 from footage import record
 
-CONFIG = {'schema': 1, 'nes_colors': [57, 39, 28, 15],
+CONFIG = {'schema': 1, 'interface': 'demo-replay/0', 'nes_colors': [57, 39, 28, 15],
           'events': {'choice': {'nes': 'replace_a', 'values': 'choices'}, 'update': {'nes': 'count'}},
           'gameplay_start': {'event': 'update', 'occurrence': 1, 'plus': 6},
           'compare': {'choice': 'all', 'update': 'until_original_stops'}}

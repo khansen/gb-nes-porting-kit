@@ -7,7 +7,15 @@ import subprocess
 import time
 
 
-def run(executable, rom, script, directory, core=0, timeout=180):
+def run(executable, rom, script, directory, core=0, timeout=180, sound_rate=None, env=None, config_entries=None):
+    """Run a Lua driver until it logs COMPLETE (or FAIL ...) in trace.log.
+
+    sound_rate turns sound on at that rate, with high quality and SDL's disk
+    driver writing to /dev/null, so Lua can record the emulator's own WAV
+    output. env adds environment variables for the driver. config_entries are FCEUX
+    configuration entries written to the run's own fceux.cfg; FCEUX reads that
+    file even with --no-config 1, which only stops it saving.
+    """
     executable = shutil.which(str(executable))
     if not executable:
         raise ValueError('FCEUX executable not found')
@@ -22,10 +30,18 @@ def run(executable, rom, script, directory, core=0, timeout=180):
     settings.write_text('[Application]\nNativeSettingsMigrated=true\nLanguage=en\n')
     fceux_config = home/'fceux'
     fceux_config.mkdir()
+    if config_entries:
+        (fceux_config/'fceux.cfg').write_text(''.join(f'{k} = {v}\n' for k, v in config_entries.items()))
+    extra = dict(env or {})
     env = dict(os.environ,HOME=str(home),XDG_CONFIG_HOME=str(config),
                FCEUX_CONFIG_DIR=str(fceux_config),HARNESS_RUN=str(directory))
     env.setdefault('QT_QPA_PLATFORM','offscreen')
-    command = [executable,'--no-config','1','--sound','0','--gamegenie','0',
+    sound = ['--sound','0']
+    if sound_rate:
+        sound = ['--sound','1','--soundrate',str(int(sound_rate)),'--soundq','2']
+        env.update(SDL_AUDIODRIVER='disk',SDL_DISKAUDIOFILE='/dev/null')
+    env.update(extra)
+    command = [executable,'--no-config','1',*sound,'--gamegenie','0',
                '--pal','0','--newppu',str(core),'--videoDriver','2',
                '--loadlua',str(directory/'driver.lua'),str(directory/'candidate.nes')]
     with (directory/'emulator.log').open('wb') as output:

@@ -23,7 +23,7 @@ from footage.project import Game
 
 TOOLS = all(shutil.which(t) for t in ('ffmpeg', 'ffprobe', 'zstd'))
 NES_RGB = {57: (227, 255, 162), 39: (255, 154, 56), 28: (0, 130, 138), 15: (0, 0, 0), 0: (84, 84, 84)}
-CONFIG = {'schema': 1, 'nes_colors': [57, 39, 28, 15],
+CONFIG = {'schema': 1, 'interface': 'demo-replay/0', 'nes_colors': [57, 39, 28, 15],
           'events': {'choice': {'nes': 'replace_a', 'values': 'choices'}, 'update': {'nes': 'count'}},
           'gameplay_start': {'event': 'update', 'occurrence': 1, 'plus': 6},
           'compare': {'choice': 'all', 'update': 'until_original_stops'}}

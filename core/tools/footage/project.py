@@ -58,6 +58,11 @@ class Game:
         start = c.get('gameplay_start')
         if start is not None:
             check_event_anchor(start, events, 'footage.json: gameplay_start')
+        require(events == {} or isinstance(c.get('interface'), str),
+                'footage.json: interface must name the replay interface that bindings follow')
+        driver = c.get('gb_driver')
+        require(driver is None or (isinstance(driver, str) and re.fullmatch(r'[A-Za-z_]\w*:[A-Za-z_]\w*', driver)),
+                'footage.json: gb_driver must be module:Class, from the pack\'s tools/ folder')
 
     @property
     def nes_colors(self):
@@ -155,6 +160,12 @@ def parse_tape(text):
         require(hold is None or int(hold) >= 1, f'bad tape item {item!r}: hold must be at least one frame')
         items.append((anchor or 'power_on', int(frame), keys, int(hold) if hold else 3))
     return items
+
+
+def require_power_on_tape(session, items):
+    """Input is applied during capture, where only power-on is known before gameplay starts."""
+    others = sorted({anchor for anchor, *_ in items if anchor != 'power_on'})
+    require(not others, f'{session}: tape items must count from power-on; not from ' + ', '.join(others))
 
 
 def tape_mask(items, anchors, frame):
