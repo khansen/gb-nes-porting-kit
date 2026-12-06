@@ -26,6 +26,26 @@ class DoctorTests(unittest.TestCase):
             checks[0].status = checks[1].status = 'OK'
             self.assertEqual(doctor.report(checks, 'acceptance'), 0)
 
+    def test_footage_scope_requires_footage_tools_and_emulator_inputs(self):
+        checks = [doctor.Check(doctor.BUILD, 'assembler', 'OK', '/tools/xasm'),
+                  doctor.Check(doctor.ACCEPTANCE, 'emulator', 'OK', '/fceux'),
+                  doctor.Check(doctor.FOOTAGE, 'ffmpeg', 'MISSING', 'install it')]
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(doctor.report(checks, 'tools'), 0)
+            self.assertEqual(doctor.report(checks, 'acceptance'), 0)
+            self.assertEqual(doctor.report(checks, 'footage'), 1)
+            checks[2].status = 'OK'
+            checks[1].status = 'MISSING'
+            self.assertEqual(doctor.report(checks, 'footage'), 1)
+
+    def test_ffmpeg_version_probe_uses_its_own_flag(self):
+        with patch('doctor.shutil.which', return_value='/bin/ffmpeg'), \
+                patch('doctor.subprocess.run') as run:
+            run.return_value.returncode, run.return_value.stdout, run.return_value.stderr = 0, 'ffmpeg version 9.1', ''
+            result = doctor.tool(doctor.FOOTAGE, 'ffmpeg', 'ffmpeg', 'hint', flag='-version')
+        self.assertEqual(run.call_args.args[0], ['/bin/ffmpeg', '-version'])
+        self.assertEqual(result.status, 'OK')
+
     def test_fceux_presence_check_never_launches_it_or_falls_back_from_override(self):
         with patch('doctor.shutil.which', return_value='/custom/fceux') as which, \
                 patch('doctor.subprocess.run') as run:

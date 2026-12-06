@@ -117,13 +117,17 @@ with separate groups for:
   needed by the host tests even when the source was downloaded as an archive.
 - Acceptance inputs: FCEUX, a loadable SameBoy library with the required exports,
   a DMG boot ROM and, when a game is selected, the original ROM's size and hash.
+- Comparison footage: NumPy, `ffmpeg`, `ffprobe` and `zstd`; see
+  [comparison footage](FOOTAGE.md).
 - Optional source-build tools for the SameBoy recipe below: Clang, RGBDS
   (`rgbasm`, `rgblink`, `rgbgfx`) and `cppp`.
 
-Supply `GAME=<name>` to check the selected pack's original ROM. With
-`DOCTOR_SCOPE=acceptance`, that selection and all acceptance inputs are required;
-otherwise missing acceptance/source-build dependencies are reported without
-failing the build-tool check. `XASM`, `FCEUX_BIN`, `SAMEBOY_LIB`, `SAMEBOY_BOOT`
+Supply `GAME=<name>` to check the selected pack's original ROM.
+- With `DOCTOR_SCOPE=acceptance`, that selection and all acceptance inputs are
+  required.
+- With `DOCTOR_SCOPE=footage`, the footage tools are required as well.
+- Otherwise, missing acceptance, footage and source-build dependencies are
+  reported without failing the build-tool check. `XASM`, `FCEUX_BIN`, `SAMEBOY_LIB`, `SAMEBOY_BOOT`
 and `GB_ROM` select custom executables and inputs.
 
 Doctor does not install anything or launch emulators. Executable presence and C

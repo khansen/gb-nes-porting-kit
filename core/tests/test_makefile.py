@@ -54,6 +54,20 @@ class GameSelectionTests(unittest.TestCase):
         self.assertEqual(args[args.index('--scope')+1], 'acceptance')
         self.assertFalse((self.root/'selected').exists())
 
+    def test_footage_requires_a_game_and_forwards_inputs(self):
+        import shlex
+        self.assertIn('Select a game with GAME=<name>', self.make('footage').stderr)
+        def command(*args):
+            result = self.make('-n', 'footage', 'GAME=example', *args)
+            self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+            return shlex.split(result.stdout.replace('\\\n', ' '))   # join the recipe's continuation lines
+        args = command('BINDING=build/candidate.json', 'GB_ROM=/roms/original game.gb', 'FOOTAGE=check boot')
+        self.assertIn('GB_ROM=/roms/original game.gb', args)
+        self.assertEqual(args[args.index('--game')+1], 'example')
+        self.assertEqual(args[args.index('--binding')+1], 'build/candidate.json')
+        self.assertEqual(args[-2:], ['check', 'boot'])
+        self.assertEqual(command()[-1], 'all')
+
     def test_unknown_multiple_and_pattern_selections_are_rejected(self):
         for game in ('absent','../example','%','example absent'):
             with self.subTest(game=game):

@@ -19,6 +19,13 @@ python3 core/tools/footage/record.py --game <game> --binding candidate.json tool
 python3 core/tools/footage/record.py --game <game> --binding candidate.json all
 ```
 
+`make GAME=<game> footage BINDING=candidate.json` runs `all`. It passes
+`GB_ROM`, `FCEUX_BIN`, `SAMEBOY_LIB`, `SAMEBOY_BOOT` and `FOOTAGE_DIR` through,
+and `RECIPES` selects a recipe folder. `FOOTAGE` chooses another command, for
+example `FOOTAGE=tools` or `FOOTAGE="check boot"`. `make doctor
+DOCTOR_SCOPE=footage GAME=<game>` checks every dependency without running
+anything.
+
 | Command | Does |
 | --- | --- |
 | `tools` | Checks every input and prints where output goes |

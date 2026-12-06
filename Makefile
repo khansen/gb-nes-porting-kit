@@ -13,6 +13,8 @@ $(error Select a game with GAME=<name>. Available games: $(AVAILABLE_GAMES))
 endif
 endif
 
+FOOTAGE ?= all
+
 ifneq ($(strip $(GAME)),)
 ifneq ($(filter $(strip $(GAME)),$(AVAILABLE_GAMES)),$(strip $(GAME)))
 $(error Unknown GAME '$(GAME)'. Available games: $(AVAILABLE_GAMES))
@@ -54,3 +56,11 @@ bezel:
 
 verify-bezel:
 	$(PYTHON) core/tools/generate_bezel.py --verify
+
+# Comparison footage for the selected game; see docs/FOOTAGE.md. FOOTAGE is the
+# record.py command and its names, for example FOOTAGE=tools or FOOTAGE="check boot".
+.PHONY: footage
+footage:
+	$(foreach v,GB_ROM FCEUX_BIN SAMEBOY_LIB SAMEBOY_BOOT FOOTAGE_DIR,$(if $($(v)),$(v)="$($(v))")) \
+	$(PYTHON) core/tools/footage/record.py --game "$(GAME)" $(if $(BINDING),--binding "$(BINDING)") \
+	  $(if $(RECIPES),--recipes "$(RECIPES)") $(FOOTAGE)

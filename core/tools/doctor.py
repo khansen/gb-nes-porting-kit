@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 BUILD = 'Build and host tests'
 ACCEPTANCE = 'Acceptance inputs'
 SOURCE = 'Optional: building SameBoy from source'
+FOOTAGE = 'Comparison footage (docs/FOOTAGE.md)'
+SCOPES = ('tools', 'acceptance', 'footage')
 
 
 @dataclass
@@ -29,22 +31,23 @@ class Check:
     detail: str
 
     def required(self, scope):
-        return self.group == BUILD or (scope == 'acceptance' and self.group == ACCEPTANCE)
+        return (self.group == BUILD or (scope in ('acceptance', 'footage') and self.group == ACCEPTANCE)
+                or (scope == 'footage' and self.group == FOOTAGE))
 
 
-def tool(group, name, executable, hint, *, version=True):
+def tool(group, name, executable, hint, *, version=True, flag='--version'):
     path = shutil.which(str(Path(executable).expanduser()))
     if not path:
         return Check(group, name, 'MISSING', hint)
     if not version:
         return Check(group, name, 'OK', path+'; executable found, runtime capabilities unchecked')
     try:
-        result = subprocess.run([path, '--version'], stdin=subprocess.DEVNULL,
+        result = subprocess.run([path, flag], stdin=subprocess.DEVNULL,
                                 capture_output=True, text=True, errors='replace', timeout=5)
     except (OSError, subprocess.TimeoutExpired) as error:
         return Check(group, name, 'ERROR', path+'; version probe failed: '+str(error))
     if result.returncode:
-        return Check(group, name, 'ERROR', path+'; --version failed; '+hint)
+        return Check(group, name, 'ERROR', path+'; '+flag+' failed; '+hint)
     lines = (result.stdout+result.stderr).strip().splitlines()
     return Check(group, name, 'OK', path+(' — '+lines[0] if lines else ''))
 
@@ -67,6 +70,15 @@ def library_check(path):
                      message[-1] if message else 'library probe exited '+str(result.returncode))
     return Check(ACCEPTANCE, 'SameBoy library', 'OK',
                  str(path)+'; required exports available, runtime compatibility unchecked')
+
+
+def numpy_check():
+    """NumPy for the footage tools, probed in this interpreter."""
+    try:
+        import numpy
+    except ImportError:
+        return Check(FOOTAGE, 'NumPy', 'MISSING', 'Install NumPy for '+sys.executable+'.')
+    return Check(FOOTAGE, 'NumPy', 'OK', numpy.__version__)
 
 
 def original_check(root, game):
@@ -121,11 +133,15 @@ def collect(root=ROOT, game=None, xasm='xasm'):
             ('RGBDS graphics', 'rgbgfx', 'Boot ROM build: install RGBDS.', True),
             ('cppp', 'cppp', 'Library headers: install https://github.com/LIJI32/cppp.', False)):
         checks.append(tool(SOURCE, name, executable, hint, version=version))
+    checks.append(numpy_check())
+    for name, executable, flag in (('ffmpeg', 'ffmpeg', '-version'), ('ffprobe', 'ffprobe', '-version'),
+                                   ('zstd', 'zstd', '--version')):
+        checks.append(tool(FOOTAGE, name, executable, 'Install '+name+' and put it on PATH.', flag=flag))
     return checks
 
 
 def report(checks, scope):
-    for group in (BUILD, ACCEPTANCE, SOURCE):
+    for group in (BUILD, ACCEPTANCE, FOOTAGE, SOURCE):
         print('\n'+group+':')
         for check in checks:
             if check.group == group:
@@ -142,10 +158,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--game')
     parser.add_argument('--xasm', default=os.environ.get('XASM') or 'xasm')
-    parser.add_argument('--scope', choices=('tools', 'acceptance'), default='tools')
+    parser.add_argument('--scope', choices=SCOPES, default='tools')
     args = parser.parse_args(argv)
-    if args.scope == 'acceptance' and not args.game:
-        parser.error('Acceptance checks require GAME=<name> (or --game).')
+    if args.scope != 'tools' and not args.game:
+        parser.error(args.scope.capitalize()+' checks require GAME=<name> (or --game).')
     try:
         checks = collect(game=args.game, xasm=args.xasm)
     except ValueError as error:
