@@ -1,0 +1,302 @@
+"""The footage steps after capture, end to end on small synthetic takes.
+
+Needs NumPy, ffmpeg, ffprobe and zstd; skipped otherwise.
+"""
+import contextlib
+import io
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
+from footage.files import SetupError, dump, load, sha256
+from footage.media import GB_FPS, NES_FPS, RATE
+from footage.project import Game
+
+TOOLS = all(shutil.which(t) for t in ('ffmpeg', 'ffprobe', 'zstd'))
+NES_RGB = {57: (227, 255, 162), 39: (255, 154, 56), 28: (0, 130, 138), 15: (0, 0, 0), 0: (84, 84, 84)}
+CONFIG = {'schema': 1, 'nes_colors': [57, 39, 28, 15],
+          'events': {'choice': {'nes': 'replace_a', 'values': 'choices'}, 'update': {'nes': 'count'}},
+          'gameplay_start': {'event': 'update', 'occurrence': 1, 'plus': 6},
+          'compare': {'choice': 'all', 'update': 'until_original_stops'}}
+AFTER = 20                     # frames recorded from gameplay start
+START = {'nes': 18, 'gb': 20}  # each machine reaches gameplay start on its own frame
+CALIBRATION = 10               # first NES frame with sound
+
+
+def picture(logical):
+    y, x = np.mgrid[0:144, 0:160]
+    return (((x + 2 * y) // 16 + logical) % 4).astype(np.uint8)
+
+
+def tone(n, channels, offset):
+    t = (np.arange(n) + offset) / RATE
+    wave_ = 0.2 * (np.sin(2 * np.pi * 220 * t) + np.sin(2 * np.pi * 331 * t) + np.sin(2 * np.pi * 517 * t))
+    return np.repeat((wave_ * 32767 / 3 * 2).astype('<i2')[:, None], channels, axis=1)
+
+
+def write_wav(path, samples):
+    with wave.open(str(path), 'wb') as w:
+        w.setparams((samples.shape[1], 2, RATE, 0, 'NONE', 'not compressed'))
+        w.writeframes(samples.tobytes())
+
+
+def counts(frames, start, stop=None):
+    """Cumulative per-frame counts: one per frame from six frames before gameplay start, until stop."""
+    out, n = [], 0
+    for f in range(1, frames + 1):
+        if f >= start - 6 and (stop is None or f <= stop):
+            n += 1
+        out.append(n)
+    return out
+
+
+def seal(take, capture):
+    """Record the take's media hashes in its capture record, as capture does."""
+    names = ('frames.gd.zst', 'audio.wav', 'apu.csv', 'palette.json') if (take / 'apu.csv').exists() else ('shades', 'audio.wav')
+    capture['files_sha256'] = {n: sha256(take / n) for n in names}
+    dump(take / 'capture.json', capture)
+
+
+def build(root):
+    (root / 'recipes/sessions').mkdir(parents=True)
+    (root / 'pack.json').write_text(json.dumps({'id': 'demo', 'viewport': {'x': 48, 'y': 32, 'width': 160, 'height': 144}}))
+    (root / 'recipes/footage.json').write_text(json.dumps(CONFIG))
+    (root / 'recipes/sessions/play.json').write_text(json.dumps(
+        {'name': 'play', 'kind': 'gameplay', 'menu_tape': '3:S', 'frames_after_start': AFTER,
+         'choices': [1, 2], 'masks': 'play.masks'}))
+    (root / 'recipes/sessions/play.masks').write_text('\n'.join(str(i % 3 * 8) for i in range(AFTER)) + '\n')
+    (root / 'recipes/clips.json').write_text(json.dumps([
+        {'clip': 'opening', 'title': 'Opening', 'setup': 'none', 'session': 'play',
+         'cut': {'nes': {'from': ['power_on', 1], 'to': ['gameplay_start', 4]},
+                 'gb': {'from': ['power_on', 1], 'to': ['gameplay_start', 4]}}},
+        {'clip': 'game', 'title': 'Game', 'setup': 'chosen pieces', 'session': 'play',
+         'cut': {'from': ['gameplay_start', 0], 'to': ['gameplay_start', 12]}}]))
+    game = Game('demo', root / 'recipes', root / 'out', pack=root / 'pack.json')
+    from footage.checks import expected_input
+    s = game.session('play')
+    for machine in ('nes', 'gb'):
+        start, d = START[machine], game.take_dir('play', machine)
+        d.mkdir(parents=True)
+        frames = start + AFTER
+        anchors = {'power_on': 0, 'gameplay_start': start}
+        pics = [picture(f - start) for f in range(1, frames + 1)]
+        capture = {'status': 'recorded', 'frames': frames, 'anchors': anchors,
+                   'input': expected_input(game, s, anchors, frames),
+                   'events': {'choice': counts(frames, start, start - 4),
+                              'update': counts(frames, start, None if machine == 'nes' else start + 10)},
+                   'provenance': {'synthetic': True}}
+        if machine == 'gb':
+            spans = [803 + i % 2 for i in range(frames)]
+            spans[3] = 400   # a short LCD frame
+            write_wav(d / 'audio.wav', tone(sum(spans), 2, 0))
+            capture['samples_per_frame'] = spans
+            np.concatenate(pics).tofile(d / 'shades')
+        else:
+            pics[START['nes'] + 5 - 1] = picture(6)   # one frame shows the next picture early
+            gd = bytearray()
+            for p in pics:
+                rgb = np.zeros((240, 256, 4), np.uint8)
+                rgb[..., 1:] = NES_RGB[0]
+                rgb[32:176, 48:208, 1:] = np.array([NES_RGB[c] for c in CONFIG['nes_colors']], np.uint8)[p]
+                gd += b'\xff\xfe\x01\x00\x00\xf0\x01\xff\xff\xff\xff' + rgb.tobytes()
+            subprocess.run(['zstd', '-q', '-o', str(d / 'frames.gd.zst')], input=bytes(gd), check=True)
+            total = round((frames + 1) * RATE / NES_FPS)
+            onset = round(((CALIBRATION - 1) - 0.92) / NES_FPS * RATE)
+            pcm = np.zeros((total, 1), '<i2')
+            pcm[onset:] = tone(total - onset, 1, 0)
+            write_wav(d / 'audio.wav', pcm)
+            (d / 'apu.csv').write_text(''.join(f'{f},{0.5 if f >= CALIBRATION else 0},0,0,0\n'
+                                               for f in range(1, frames + 1)))
+            dump(d / 'palette.json', {'index_rgb': {str(k): list(v) for k, v in NES_RGB.items()}})
+        seal(d, capture)
+    return game
+
+
+@unittest.skipUnless(np is not None and TOOLS, 'needs NumPy, ffmpeg, ffprobe and zstd')
+class PipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.dir.name)
+        self.game = build(self.root)
+        self.quiet = contextlib.redirect_stdout(io.StringIO())
+        self.quiet.__enter__()
+
+    def tearDown(self):
+        self.quiet.__exit__(None, None, None)
+        self.dir.cleanup()
+
+    def test_check_deliver_audit_pages_and_side_by_side(self):
+        from footage import checks, deliver, library, side_by_side
+        game = self.game
+        self.assertTrue(checks.check(game, 'play'))
+        result = load(game.output / 'takes/play/check.json')
+        self.assertAlmostEqual(result['audio']['wav_start_frames'], 0.92, delta=0.05)
+        game_clip = result['pictures']['game']
+        self.assertEqual((game_clip['differing_frames'], game_clip['matches_gb_frames_later']), (1, {'1': [[5, 5]]}))
+        self.assertEqual(result['pictures']['opening']['unpaired_frames'], {'nes': 0, 'gb': 2})
+        self.assertEqual(result['inputs']['events']['update']['after_original_stopped'], {'nes': 10, 'gb': 0})
+        for clip in ('opening', 'game'):
+            deliver.deliver(game, clip)
+        gb_clip = load(game.output / 'library-gb/opening/clip.json')
+        self.assertEqual((gb_clip['frames'], gb_clip['fps']), (START['gb'] + 4, GB_FPS))
+        nes_clip = load(game.output / 'library/opening/clip.json')
+        self.assertGreater(nes_clip['leading_silence_samples'], 0)
+        library.audit(game)
+        library.pages(game)
+        self.assertTrue((game.output / 'library/contact-1.png').stat().st_size > 0)
+        self.assertIn('"name": "game"', (game.output / 'WATCH.html').read_text())
+        side_by_side.make(game, 'game')
+        report = load(game.output / 'side-by-side/game/side-by-side.json')
+        self.assertEqual(set(report['versions']), {'nes', 'gb'})
+        # Nothing is redone while inputs are unchanged.
+        before = (game.output / 'library/game/clip.json').read_bytes()
+        checks.check(game, 'play')
+        deliver.deliver(game, 'game')
+        self.assertEqual((game.output / 'library/game/clip.json').read_bytes(), before)
+
+    def test_changed_cut_makes_the_check_and_delivery_out_of_date(self):
+        from footage import checks, deliver, library
+        game = self.game
+        checks.check(game, 'play')
+        for clip in ('opening', 'game'):
+            deliver.deliver(game, clip)
+        clips = json.loads((game.recipes / 'clips.json').read_text())
+        clips[1]['cut']['to'] = ['gameplay_start', 8]
+        (game.recipes / 'clips.json').write_text(json.dumps(clips))
+        with self.assertRaises(SetupError):
+            library.audit(game)
+        with self.assertRaises(SetupError):
+            deliver.deliver(game, 'game')
+        checks.check(game, 'play')
+        deliver.deliver(game, 'game')
+        self.assertEqual(load(game.output / 'library/game/clip.json')['frames'], 9)
+
+    def test_failures_are_reported_not_delivered(self):
+        from footage import checks, deliver
+        game = self.game
+        nes, gb = game.take_dir('play', 'nes'), game.take_dir('play', 'gb')
+        capture = load(nes / 'capture.json')
+        capture['input'][-1] ^= 1
+        dump(nes / 'capture.json', capture)
+        self.assertFalse(checks.check(game, 'play'))
+        with self.assertRaises(SetupError):
+            deliver.deliver(game, 'game')
+        capture['input'][-1] ^= 1
+        dump(nes / 'capture.json', capture)
+        for take in (gb, nes):   # either machine's take can be marked not deliverable
+            with self.subTest(take=take.name):
+                marked = load(take / 'capture.json')
+                marked['deliverable'] = False
+                dump(take / 'capture.json', marked)
+                self.assertTrue(checks.check(game, 'play'))
+                with self.assertRaises(SetupError):
+                    deliver.deliver(game, 'game')
+                del marked['deliverable']
+                dump(take / 'capture.json', marked)
+
+    def test_a_take_must_cover_the_whole_session(self):
+        from footage import checks
+        gb = self.game.take_dir('play', 'gb')
+        capture = load(gb / 'capture.json')
+        capture['frames'] -= 1
+        capture['input'].pop()
+        dump(gb / 'capture.json', capture)
+        self.assertFalse(checks.check(self.game, 'play'))
+        result = load(self.game.output / 'takes/play/check.json')['inputs']
+        self.assertFalse(result['gb_frames_match_recipe'])
+
+    def test_short_event_series_fail_without_crashing(self):
+        from footage import checks
+        game = self.game
+        nes, gb = (load(game.take_dir('play', m) / 'capture.json') for m in ('nes', 'gb'))
+        nes['events']['update'] = nes['events']['update'][:START['nes'] + 3]
+        result = checks.inputs(game, game.session('play'), nes, gb)
+        self.assertFalse(result['events']['update']['match'])
+        self.assertIsNone(result['events']['update']['after_original_stopped'])
+
+    def test_rerecorded_take_is_checked_and_delivered_again(self):
+        from footage import checks, deliver, library
+        game = self.game
+        checks.check(game, 'play')
+        deliver.deliver(game, 'game')
+        old = (game.output / 'library/game/game.wav').read_bytes()
+        nes = game.take_dir('play', 'nes')
+        with wave.open(str(nes / 'audio.wav')) as w:
+            pcm = np.frombuffer(w.readframes(w.getnframes()), '<i2')
+        write_wav(nes / 'audio.wav', (pcm // 2)[:, None])   # a quieter re-recording
+        with self.assertRaises(SetupError):                  # media changed behind the capture record
+            checks.check(game, 'play', redo=True)
+        with self.assertRaises(SetupError):
+            library.audit(game)
+        seal(nes, load(nes / 'capture.json'))                 # what capture writes for a new take
+        self.assertTrue(checks.check(game, 'play'))
+        deliver.deliver(game, 'game')
+        self.assertNotEqual((game.output / 'library/game/game.wav').read_bytes(), old)
+        deliver.deliver(game, 'opening')
+        library.audit(game)
+
+    def test_viewport_change_makes_the_check_out_of_date(self):
+        from footage import checks, deliver
+        checks.check(self.game, 'play')
+        self.game.viewport = (40, 32, 160, 144)
+        with self.assertRaises(SetupError):
+            deliver.deliver(self.game, 'game')
+
+    def test_unsampled_colours_are_reported_not_counted_as_differences(self):
+        from footage import checks
+        nes = self.game.take_dir('play', 'nes')
+        dump(nes / 'palette.json', {'index_rgb': {str(k): list(v) for k, v in NES_RGB.items() if k != 28}})
+        seal(nes, load(nes / 'capture.json'))
+        checks.check(self.game, 'play')
+        result = load(self.game.output / 'takes/play/check.json')['pictures']['game']
+        self.assertEqual(result['differing_frames'], 1)
+        self.assertGreater(result['pixels_in_unsampled_colours'], 0)
+        self.assertEqual(result['shades_never_seen_on_nes'], [2])
+
+    def test_an_unsampled_colour_over_a_known_shade_is_a_difference(self):
+        from footage import checks
+        nes = self.game.take_dir('play', 'nes')
+        frames = subprocess.run(['zstd', '-qdc', str(nes / 'frames.gd.zst')], capture_output=True, check=True).stdout
+        size = 11 + 256 * 240 * 4
+        frame = bytearray(frames[(START['nes'] + 1) * size:(START['nes'] + 2) * size])
+        for y in range(32, 176):
+            for x in range(48, 208):
+                frame[11 + (y * 256 + x) * 4:11 + (y * 256 + x + 1) * 4] = b'\x00\xff\x00\xff'   # magenta
+        frames = frames[:(START['nes'] + 1) * size] + bytes(frame) + frames[(START['nes'] + 2) * size:]
+        subprocess.run(['zstd', '-q', '-f', '-o', str(nes / 'frames.gd.zst')], input=frames, check=True)
+        seal(nes, load(nes / 'capture.json'))
+        checks.check(self.game, 'play')
+        result = load(self.game.output / 'takes/play/check.json')['pictures']['game']
+        self.assertEqual(result['differing_frames'], 2)
+        self.assertEqual(result['pixels_in_unsampled_colours'], 160 * 144)
+
+    def test_shifted_or_silent_nes_audio_fails(self):
+        from footage import checks
+        take = self.game.take_dir('play', 'nes')
+        with wave.open(str(take / 'audio.wav')) as w:
+            pcm = np.frombuffer(w.readframes(w.getnframes()), '<i2')
+        for name, changed in (('late', np.r_[np.zeros(1600, '<i2'), pcm[:-1600]]), ('silent', np.zeros_like(pcm))):
+            with self.subTest(name=name):
+                write_wav(take / 'audio.wav', changed[:, None])
+                self.assertFalse(checks.nes_audio(take, load(take / 'capture.json')['frames'])['passed'])
+
+    def test_cut_outside_a_take_is_an_error(self):
+        from footage import checks
+        clips = json.loads((self.game.recipes / 'clips.json').read_text())
+        clips[1]['cut']['to'] = ['gameplay_start', 500]
+        (self.game.recipes / 'clips.json').write_text(json.dumps(clips))
+        with self.assertRaises(SetupError):
+            checks.check(self.game, 'play')
+
+
+if __name__ == '__main__':
+    unittest.main()
