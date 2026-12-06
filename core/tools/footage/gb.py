@@ -26,14 +26,12 @@ TAP_EXPORTS = ('GB_set_sample_rate', 'GB_apu_set_sample_callback', 'GB_debugger_
 
 
 def check_library(library):
-    """The SameBoy library must also export what the audio tap uses."""
+    """The SameBoy library must export the capture API and what the audio tap uses."""
+    from check_sameboy import check
     try:
-        loaded = C.CDLL(str(library))
-    except OSError as error:
-        raise SetupError(f'cannot load SAMEBOY_LIB: {error}') from None
-    missing = [name for name in TAP_EXPORTS if not hasattr(loaded, name)]
-    if missing:
-        raise SetupError('SAMEBOY_LIB lacks ' + ', '.join(missing) + '; relink it as docs/TESTING.md describes')
+        check(library, footage=True)
+    except ValueError as error:
+        raise SetupError(str(error)) from None
 
 
 class Sample(C.Structure):

@@ -61,6 +61,6 @@ verify-bezel:
 # record.py command and its names, for example FOOTAGE=tools or FOOTAGE="check boot".
 .PHONY: footage
 footage:
-	$(foreach v,GB_ROM FCEUX_BIN SAMEBOY_LIB SAMEBOY_BOOT FOOTAGE_DIR,$(if $($(v)),$(v)="$($(v))")) \
-	$(PYTHON) core/tools/footage/record.py --game "$(GAME)" $(if $(BINDING),--binding "$(BINDING)") \
+	$(foreach v,GB_ROM FCEUX_BIN SAMEBOY_LIB SAMEBOY_BOOT FOOTAGE_DIR,$(if $($(v)),$(v)="$($(v))")) $(PYTHON) \
+	  core/tools/footage/record.py --game "$(GAME)" $(if $(BINDING),--binding "$(BINDING)") \
 	  $(if $(RECIPES),--recipes "$(RECIPES)") $(FOOTAGE)

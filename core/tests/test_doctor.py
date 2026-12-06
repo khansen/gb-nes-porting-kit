@@ -38,6 +38,19 @@ class DoctorTests(unittest.TestCase):
             checks[1].status = 'MISSING'
             self.assertEqual(doctor.report(checks, 'footage'), 1)
 
+    def test_footage_library_probe_requires_the_audio_tap_exports(self):
+        with tempfile.TemporaryDirectory() as d:
+            library = Path(d) / 'libsameboy.dylib'
+            library.write_bytes(b'not a library')
+            with patch('doctor.subprocess.run') as run:
+                run.return_value.returncode, run.return_value.stdout = 1, ''
+                run.return_value.stderr = 'SameBoy library is missing exports: GB_set_sample_rate'
+                result = doctor.footage_library_check(library)
+            self.assertIn('--footage', run.call_args.args[0])
+            self.assertEqual((result.group, result.status), (doctor.FOOTAGE, 'ERROR'))
+            self.assertIn('GB_set_sample_rate', result.detail)
+            self.assertEqual(doctor.footage_library_check(Path(d) / 'absent').status, 'MISSING')
+
     def test_ffmpeg_version_probe_uses_its_own_flag(self):
         with patch('doctor.shutil.which', return_value='/bin/ffmpeg'), \
                 patch('doctor.subprocess.run') as run:

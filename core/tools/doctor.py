@@ -72,6 +72,23 @@ def library_check(path):
                  str(path)+'; required exports available, runtime compatibility unchecked')
 
 
+def footage_library_check(path):
+    """The SameBoy library's audio-tap exports, probed in a separate process like library_check."""
+    name = 'SameBoy audio tap'
+    if not path.is_file():
+        return Check(FOOTAGE, name, 'MISSING', str(path)+'; set SAMEBOY_LIB (docs/TESTING.md)')
+    try:
+        result = subprocess.run([sys.executable, str(ROOT/'core/tools/check_sameboy.py'), '--library', str(path),
+                                 '--footage'], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                errors='replace', timeout=15)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return Check(FOOTAGE, name, 'ERROR', str(error))
+    if result.returncode:
+        message = (result.stderr or result.stdout).strip().splitlines()
+        return Check(FOOTAGE, name, 'ERROR', message[-1] if message else 'probe exited '+str(result.returncode))
+    return Check(FOOTAGE, name, 'OK', 'sample-rate, sample-callback and debugger exports available')
+
+
 def numpy_check():
     """NumPy for the footage tools, probed in this interpreter."""
     try:
@@ -134,6 +151,7 @@ def collect(root=ROOT, game=None, xasm='xasm'):
             ('cppp', 'cppp', 'Library headers: install https://github.com/LIJI32/cppp.', False)):
         checks.append(tool(SOURCE, name, executable, hint, version=version))
     checks.append(numpy_check())
+    checks.append(footage_library_check(library_path()))
     for name, executable, flag in (('ffmpeg', 'ffmpeg', '-version'), ('ffprobe', 'ffprobe', '-version'),
                                    ('zstd', 'zstd', '--version')):
         checks.append(tool(FOOTAGE, name, executable, 'Install '+name+' and put it on PATH.', flag=flag))

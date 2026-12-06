@@ -48,7 +48,7 @@ eventlog:write('frame', #names > 0 and ',' or '', table.concat(names, ','), '\n'
 local palette, missing, remaining = {}, {}, 0
 for _, c in ipairs(config.colors) do missing[c] = true; remaining = remaining + 1 end
 local function learn(step, frame)
-  for y = (frame * 7) % step, 239, step do
+  for y = math.floor(frame / step) % step, 239, step do   -- with x below: every offset in step^2 frames
     for x = frame % step, 255, step do
       local r, g, b, p = emu.getscreenpixel(x, y, false)
       if p ~= nil and palette[p] == nil then
