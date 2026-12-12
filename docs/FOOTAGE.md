@@ -85,6 +85,8 @@ The NES game area is the pack's `viewport`.
 **Sessions:**
 - Each session is played once on each machine, from power-on.
 - A `controller` session has a `menu_tape` and a number of `frames`.
+- Set `"allow_silent": true` in a session to permit an intentionally quiet NES
+  take. By default, the [audio check](#checks) requires a sound onset.
 - `"unavailable": "reason"` marks a session the candidate cannot record yet.
   - Commands without names skip it and its clips, and list the reason.
   - With `FOOTAGE_ALLOW_UNAVAILABLE=1`, naming it records a take marked
@@ -215,7 +217,7 @@ power-on for a controller session, or gameplay start plus
 `check` writes `takes/<session>/check.json` and `check-sheet.png`.
 
 **These must pass:**
-- **NES audio.**
+- **NES audio with channel activity.** These checks also apply with `allow_silent`.
   - The first frame on which the sound hardware is active maps the WAV onto
     the frames.
   - That sound must appear where the WAV is known to begin, 0.92 frames after
@@ -229,6 +231,14 @@ power-on for a controller session, or gameplay start plus
   the recipe's input on every frame, and each compared event agrees under its rule.
 - **Notes.** If either take has notes, from extensions or the Game Boy driver,
   both takes' notes must be identical.
+
+**Quiet NES limits.** With `allow_silent` enabled and all four logged channel
+volumes zero on every frame, the absolute 16-bit sample value must stay at or
+below 200. FCEUX gets the first 16 frames of WAV output to settle after
+power-on. If that would exempt the whole WAV, every sample is checked.
+Clipping and duration checks always cover the full recording. Cuts assume the
+nominal WAV start 0.92 frames after power-on. Silence cannot establish
+audio/video synchronization.
 
 **Reported, not failed:**
 - for each clip, the frames whose pictures differ, compared by game shade;
