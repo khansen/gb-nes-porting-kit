@@ -248,6 +248,22 @@ def emulator(*names):
 
 @unittest.skipUnless(emulator('FCEUX_BIN') and shutil.which('zstd'), 'set FCEUX_BIN to a kit-built FCEUX')
 class FceuxCaptureTests(unittest.TestCase):
+    def test_quiet_power_on_before_the_first_tone(self):
+        from footage import checks
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(d)
+            game = demo(root, {'schema': 1, 'interface': 'hardware/0', 'nes_colors': CONFIG['nes_colors']})
+            # Stop before the synthetic cartridge enables the pulse channel on NMI 30.
+            (game.recipes / 'sessions/boot.json').write_text(json.dumps(
+                {'name': 'boot', 'kind': 'controller', 'frames': 26, 'allow_silent': True}))
+            s = game.session('boot')
+            nes.record(game, 'boot', root / 'demo.nes', {}, Path(shutil.which(os.environ['FCEUX_BIN'])).resolve())
+            take = game.take_dir('boot', 'nes')
+            self.assertFalse(checks.nes_audio(take, s['frames'])['passed'])
+            audio = checks.nes_audio(take, s['frames'], allow_silent=s['allow_silent'])
+            self.assertTrue(audio['passed'], audio)
+            self.assertTrue(audio['silent_session'])
+
     def test_synthetic_program_end_to_end(self):
         from footage import checks
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):

@@ -58,6 +58,13 @@ def write_wav(source, start, samples, target):
     return sum(1 for v in values if v >= 32767 or v <= -32767)
 
 
+def nes_start_sample(audio, first):
+    """Locate the first frame in the WAV, using the nominal offset only for a silent take."""
+    if audio.get('silent_session'):
+        return round((first - 1 - audio['wav_start_frames']) * RATE / NES_FPS)
+    return round((audio['first_onset_seconds'] + (first - audio['calibration_frame']) / NES_FPS) * RATE)
+
+
 def deliver_one(game, c, machine, check, redo):
     import numpy as np
     label = c['clip']
@@ -83,7 +90,7 @@ def deliver_one(game, c, machine, check, redo):
     wav, master, preview = dest / f'{label}.wav', dest / f'{label}_master.mkv', dest / f'{label}_4x.mp4'
     if machine == 'nes':
         audio = check['audio']
-        start = round((audio['first_onset_seconds'] + (first - audio['calibration_frame']) / NES_FPS) * RATE)
+        start = nes_start_sample(audio, first)
         samples = round(n * RATE / NES_FPS)
         if start < 0:
             # The WAV begins just after power-on. Pad with silence only if the

@@ -56,6 +56,17 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(set(self.game.recipe_sha256(play)), {'play.json', 'play.masks'})
         self.assertEqual(self.game.lcd, (slice(32, 176), slice(48, 208)))
 
+    def test_allow_silent_requires_a_boolean(self):
+        path = self.root / 'sessions/menus.json'
+        session = load(path)
+        for value in (True, False):
+            dump(path, {**session, 'allow_silent': value})
+            self.assertIs(self.game.session('menus')['allow_silent'], value)
+        for value in ('false', 1, None):
+            dump(path, {**session, 'allow_silent': value})
+            with self.subTest(value=value), self.assertRaisesRegex(SetupError, 'allow_silent'):
+                self.game.session('menus')
+
     def test_tape_offsets_count_from_their_anchor(self):
         items = parse_tape('10:S,title+5:AB:2')
         self.assertEqual(items, [('power_on', 10, 'S', 3), ('title', 5, 'AB', 2)])

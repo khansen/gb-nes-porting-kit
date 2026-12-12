@@ -12,6 +12,7 @@ from footage.media import GB_GREYS, NES_FPS, RATE, gb_shades, nes_frames, write_
 from footage.project import cut_frames, parse_tape, tape_mask
 
 MARKER_SILENCE = 16       # frames of silence before a sound counts as a timing marker
+POWER_ON_SETTLING = 16    # frames of WAV output allowed for FCEUX to settle at power-on
 LOUD = 400                # |2 x sample| above this is sound
 # FCEUX's WAV writer, started before frame 1 by the capture script, begins this
 # many frames after power-on; the first sound must land there to within the tolerance.
@@ -23,8 +24,8 @@ TAKE_FILES = {'nes': ('frames.gd.zst', 'audio.wav', 'apu.csv', 'palette.json'), 
 SHIFT_SEARCH = 12         # frames searched for a matching Game Boy picture
 
 
-def nes_audio(take, frames):
-    """Map the WAV onto video frames with the first APU sound, then check every later sound onset."""
+def nes_audio(take, frames, *, allow_silent=False):
+    """Check sound onsets against the APU, or verify quiet output if the session allows it."""
     import numpy as np
     with wave.open(str(take / 'audio.wav')) as w:
         if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (1, 2, RATE):
@@ -32,10 +33,27 @@ def nes_audio(take, frames):
         pcm = np.frombuffer(w.readframes(w.getnframes()), dtype='<i2').astype(np.int32)
     activity = np.loadtxt(take / 'apu.csv', delimiter=',', ndmin=2)
     active = np.any(activity[:, 1:] > 0, axis=1)
+    duration_frames = len(pcm) / RATE * NES_FPS
+    clipped = int(np.count_nonzero(np.abs(pcm) >= 32767))
+    intact = not clipped and abs(duration_frames - (frames + 1)) < .1
+    if not active.any():
+        if not allow_silent:
+            return {'passed': False, 'error': 'the sound hardware never sounded', 'video_frames': frames}
+        if (activity.shape != (frames, 5) or not np.array_equal(activity[:, 0], np.arange(1, frames + 1))
+                or np.any(activity[:, 1:] != 0)):
+            return {'passed': False, 'error': 'expected four zero APU volumes for every frame', 'video_frames': frames}
+        skip = round(POWER_ON_SETTLING * RATE / NES_FPS)
+        if skip >= len(pcm):
+            skip = 0  # Never exempt the entire WAV.
+        peak = int(np.max(np.abs(pcm[skip:]), initial=0))
+        return {
+            'passed': intact and 2 * peak <= LOUD, 'silent_session': True,
+            'startup_skip_frames': POWER_ON_SETTLING if skip else 0, 'max_abs_after_startup': peak,
+            'clipped_samples': clipped, 'audio_frames': duration_frames, 'video_frames': frames,
+            'wav_start_frames': WAV_START_FRAMES,
+            'limits': 'No sound onset to measure synchronization. Cuts assume the nominal FCEUX WAV start.'}
     loud = np.flatnonzero(2 * np.abs(pcm) > LOUD)
     onsets = loud[np.r_[True, np.diff(loud) > RATE * .2]] / RATE if len(loud) else np.array([])
-    if not active.any():
-        return {'passed': False, 'error': 'the sound hardware never sounded', 'video_frames': frames}
     calibration = int(activity[np.argmax(active), 0])   # first frame with any channel sounding
     # Look for the first sound from two frames before it is due; earlier signal
     # (such as a power-on click) cannot be the first sound.
@@ -83,18 +101,16 @@ def nes_audio(take, frames):
         end = round(begin + RATE / NES_FPS)
         if begin >= 0 and end <= len(pcm) and np.max(2 * np.abs(pcm[begin:end])) > LOUD:
             unexpected.append(f)
-    duration_frames = len(pcm) / RATE * NES_FPS
     result = {
         'calibration_frame': calibration, 'first_onset_seconds': first_onset,
         'wav_start_frames': round(wav_start, 4), 'markers': markers,
         'dropouts': dropouts, 'unexpected_signal_in_silent_frames': unexpected,
-        'clipped_samples': int(np.count_nonzero(np.abs(pcm) >= 32767)),
+        'clipped_samples': clipped,
         'audio_frames': duration_frames, 'video_frames': frames,
         'limits': 'No retiming. Markers must drift by at most one frame. Listening is still required.'}
     result['passed'] = bool(abs(wav_start - WAV_START_FRAMES) <= WAV_START_TOLERANCE
                             and all(m['drift_frames'] is not None and abs(m['drift_frames']) <= 1 for m in markers)
-                            and not dropouts and not unexpected and not result['clipped_samples']
-                            and abs(duration_frames - (frames + 1)) < .1)
+                            and not dropouts and not unexpected and intact)
     return result
 
 
@@ -307,7 +323,8 @@ def check(game, name, redo=False):
     result = {'session': name, 'fingerprint': inputs_now,
               'deliverable': bool(nes.get('deliverable', True) and gb.get('deliverable', True)
                                   and not s.get('unavailable')),
-              'audio': nes_audio(nes_take, nes['frames']), 'inputs': inputs(game, s, nes, gb)}
+              'audio': nes_audio(nes_take, nes['frames'], allow_silent=s.get('allow_silent', False)),
+              'inputs': inputs(game, s, nes, gb)}
     shade = ShadeMap(load(nes_take / 'palette.json'), game.nes_colors)
     result['anchors'] = screen_anchors.resolve(game, s, nes_take, gb_take, nes, gb, shade)
     if 'gameplay_start' in nes['anchors']:

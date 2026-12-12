@@ -94,6 +94,7 @@ class Game:
         s = load(path)
         require(s.get('name') == name, f'{path}: name must be {name!r}')
         require(s.get('kind') in ('controller', 'gameplay'), f'{path}: kind must be controller or gameplay')
+        require(isinstance(s.get('allow_silent', False), bool), f'{path}: allow_silent must be true or false')
         parse_tape(s.get('menu_tape', ''))
         require(s.get('unavailable') is None or (isinstance(s['unavailable'], str) and s['unavailable']),
                 f'{path}: unavailable must give the reason')

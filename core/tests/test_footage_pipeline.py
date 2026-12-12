@@ -279,15 +279,50 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(result['differing_frames'], 2)
         self.assertEqual(result['pixels_in_unsampled_colours'], 160 * 144)
 
-    def test_shifted_or_silent_nes_audio_fails(self):
+    def test_quiet_take_needs_opt_in_and_uses_nominal_cut_timing(self):
+        from footage import checks, deliver, library
+        game = self.game
+        take = game.take_dir('play', 'nes')
+        capture = load(take / 'capture.json')
+        frames = capture['frames']
+        (take / 'apu.csv').write_text(''.join(f'{f},0,0,0,0\n' for f in range(1, frames + 1)))
+        pcm = np.zeros((round((frames + 1) * RATE / NES_FPS), 1), '<i2')
+        pcm[:1000, 0] = np.arange(1000, 0, -1)
+        write_wav(take / 'audio.wav', pcm)
+        seal(take, capture)
+        self.assertFalse(checks.check(game, 'play'))
+        path = game.recipes / 'sessions/play.json'
+        dump(path, {**load(path), 'allow_silent': True})
+        self.assertTrue(checks.check(game, 'play'))
+        audio = load(take.parent / 'check.json')['audio']
+        self.assertTrue(audio['silent_session'])
+        self.assertNotIn('first_onset_seconds', audio)
+        self.assertEqual(audio['wav_start_frames'], 0.92)
+        for label, first in (('opening', 1), ('game', START['nes'])):
+            deliver.deliver(game, label)
+            clip = load(game.output / 'library' / label / 'clip.json')
+            self.assertEqual(clip['audio_start_sample'], round((first - 1 - 0.92) * RATE / NES_FPS))
+        library.audit(game)
+        dump(path, {**load(path), 'allow_silent': False})
+        with self.assertRaisesRegex(SetupError, 'changed since'):
+            deliver.deliver(game, 'opening')
+        self.assertFalse(checks.check(game, 'play'))
+
+    def test_active_apu_always_uses_onset_checks(self):
         from footage import checks
         take = self.game.take_dir('play', 'nes')
+        frames = load(take / 'capture.json')['frames']
+        strict = checks.nes_audio(take, frames)
+        self.assertTrue(strict['passed'])
+        self.assertEqual(checks.nes_audio(take, frames, allow_silent=True), strict)
         with wave.open(str(take / 'audio.wav')) as w:
             pcm = np.frombuffer(w.readframes(w.getnframes()), '<i2')
         for name, changed in (('late', np.r_[np.zeros(1600, '<i2'), pcm[:-1600]]), ('silent', np.zeros_like(pcm))):
             with self.subTest(name=name):
                 write_wav(take / 'audio.wav', changed[:, None])
-                self.assertFalse(checks.nes_audio(take, load(take / 'capture.json')['frames'])['passed'])
+                strict = checks.nes_audio(take, frames)
+                self.assertFalse(strict['passed'])
+                self.assertEqual(checks.nes_audio(take, frames, allow_silent=True), strict)
 
     def test_screen_anchor_finds_the_first_matching_frame_on_each_machine(self):
         from footage import checks, deliver
@@ -343,6 +378,57 @@ class PipelineTests(unittest.TestCase):
         (self.game.recipes / 'clips.json').write_text(json.dumps(clips))
         with self.assertRaises(SetupError):
             checks.check(self.game, 'play')
+
+
+@unittest.skipUnless(np is not None, 'needs NumPy')
+class QuietAudioTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.take = Path(directory.name)
+        self.frames = 32
+        self.pcm = np.zeros(round((self.frames + 1) * RATE / NES_FPS), '<i2')
+        self.apu = self.take / 'apu.csv'
+        self.apu.write_text(''.join(f'{f},0,0,0,0\n' for f in range(1, self.frames + 1)))
+
+    def check_audio(self):
+        from footage.checks import nes_audio
+        write_wav(self.take / 'audio.wav', self.pcm[:, None])
+        return nes_audio(self.take, self.frames, allow_silent=True)
+
+    def test_signal_after_settling_fails(self):
+        boundary = round(16 * RATE / NES_FPS)
+        self.pcm[boundary - 1] = 300
+        self.pcm[boundary] = 200
+        self.assertTrue(self.check_audio()['passed'])
+        self.pcm[boundary] = -201
+        result = self.check_audio()
+        self.assertEqual(result['max_abs_after_startup'], 201)
+        self.assertFalse(result['passed'])
+
+    def test_clipping_even_during_settling_fails(self):
+        self.pcm[:2] = [32767, -32768]
+        result = self.check_audio()
+        self.assertEqual(result['clipped_samples'], 2)
+        self.assertFalse(result['passed'])
+
+    def test_bad_duration_fails(self):
+        self.pcm = self.pcm[:-800]
+        result = self.check_audio()
+        self.assertAlmostEqual(result['audio_frames'], self.frames, delta=0.01)
+        self.assertFalse(result['passed'])
+
+    def test_incomplete_apu_log_cannot_establish_silence(self):
+        self.apu.write_text('1,0,0,0,0\n')
+        self.assertFalse(self.check_audio()['passed'])
+
+    def test_short_recording_does_not_exempt_the_entire_wav(self):
+        self.frames = 1
+        self.apu.write_text('1,0,0,0,0\n')
+        self.pcm = self.pcm[:round(2 * RATE / NES_FPS)]
+        self.assertTrue(self.check_audio()['passed'])
+        self.pcm[-1] = 1000
+        self.assertFalse(self.check_audio()['passed'])
 
 
 if __name__ == '__main__':
