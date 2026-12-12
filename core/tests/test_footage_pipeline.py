@@ -280,7 +280,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(result['pixels_in_unsampled_colours'], 160 * 144)
 
     def test_quiet_take_needs_opt_in_and_uses_nominal_cut_timing(self):
-        from footage import checks, deliver, library
+        from footage import checks, deliver, library, side_by_side
         game = self.game
         take = game.take_dir('play', 'nes')
         capture = load(take / 'capture.json')
@@ -290,6 +290,9 @@ class PipelineTests(unittest.TestCase):
         pcm[:1000, 0] = np.arange(1000, 0, -1)
         write_wav(take / 'audio.wav', pcm)
         seal(take, capture)
+        clips = game.clips()
+        clips[0]['cut']['gb']['from'] = ['power_on', 5]  # Start the other clock after its short LCD frame.
+        dump(game.recipes / 'clips.json', clips)
         self.assertFalse(checks.check(game, 'play'))
         path = game.recipes / 'sessions/play.json'
         dump(path, {**load(path), 'allow_silent': True})
@@ -301,8 +304,15 @@ class PipelineTests(unittest.TestCase):
         for label, first in (('opening', 1), ('game', START['nes'])):
             deliver.deliver(game, label)
             clip = load(game.output / 'library' / label / 'clip.json')
-            self.assertEqual(clip['audio_start_sample'], round((first - 1 - 0.92) * RATE / NES_FPS))
+            start = round((first - 1 - 0.92) * RATE / NES_FPS)
+            self.assertEqual(clip['audio_start_sample'], start)
+            self.assertEqual(clip['quiet_audio']['from_sample'], max(0, round(16 * RATE / NES_FPS) - start))
         library.audit(game)
+        side_by_side.make(game, 'opening')
+        versions = load(game.output / 'side-by-side/opening/side-by-side.json')['versions']
+        self.assertIn('mp4_peak_after_settling', versions['nes']['verification'])
+        self.assertNotIn('mp4_audio_best_shifted_error', versions['nes']['verification'])
+        self.assertIn('mp4_audio_best_shifted_error', versions['gb']['verification'])
         dump(path, {**load(path), 'allow_silent': False})
         with self.assertRaisesRegex(SetupError, 'changed since'):
             deliver.deliver(game, 'opening')
@@ -421,6 +431,18 @@ class QuietAudioTests(unittest.TestCase):
     def test_incomplete_apu_log_cannot_establish_silence(self):
         self.apu.write_text('1,0,0,0,0\n')
         self.assertFalse(self.check_audio()['passed'])
+
+    def test_quiet_aac_must_preserve_the_transient_and_stay_quiet_afterwards(self):
+        from footage import deliver, side_by_side
+        limits = deliver.nes_quiet_limits(self.check_audio(), round(16 * RATE / NES_FPS) - 100)
+        ref = np.zeros(1000)
+        ref[:100] = np.linspace(0.2, 0, 100)
+        with self.assertRaisesRegex(RuntimeError, 'RMS error'):
+            side_by_side.verify_quiet_audio('clip.mp4', ref, np.zeros_like(ref), limits)
+        decoded = ref.copy()
+        decoded[100] = 0.01
+        with self.assertRaisesRegex(RuntimeError, 'after settling'):
+            side_by_side.verify_quiet_audio('clip.mp4', ref, decoded, limits)
 
     def test_short_recording_does_not_exempt_the_entire_wav(self):
         self.frames = 1

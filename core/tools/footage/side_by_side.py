@@ -174,6 +174,20 @@ def pcm(path, fmt):
                           capture_output=True, check=True).stdout
 
 
+def verify_quiet_audio(mp4, ref, dec, limits):
+    """Check the decoded level and power-on transient without using either as a timing marker."""
+    import numpy as np
+    error = float(np.sqrt(np.mean((dec - ref) ** 2)))
+    require(error < 0.01, f'{mp4}: quiet NES audio differs from the WAV (RMS error {error:.4f})')
+    result = {'audio': 'quiet NES output, synchronization unmeasured', 'mp4_rms_error': error}
+    tail = dec[limits['from_sample']:]
+    if len(tail):
+        peak = float(np.max(np.abs(tail)))
+        require(peak <= limits['peak_limit'], f'{mp4}: unexpected NES audio after settling (peak {peak:.4f})')
+        result['mp4_peak_after_settling'] = peak
+    return result
+
+
 def verify(out, v, gb, nes, lcd):
     """Every master pixel equals its source; MP4 frames and audio line up with the master."""
     import numpy as np
@@ -230,10 +244,14 @@ def verify(out, v, gb, nes, lcd):
     require(len(dec) == len(ref), f'{mp4}: audio length differs')
     result = {'frame_time_max_error_samples': times, 'master_pictures_equal_sources': True,
               'master_audio_identical_to_wav': True, 'mp4_max_frame_mean_abs_error': mae}
-    if ref.std() < 1e-4:
-        # A silent clip is one constant level (the Game Boy idles at a fixed
-        # offset), so no alignment can be measured; the MP4 must keep that level.
+    constant = ref.std() < 1e-4
+    if constant:
+        # The Game Boy can idle at a fixed offset. The MP4 must keep that level.
         require(abs(dec.mean() - ref.mean()) < 1e-3 and dec.std() < 1e-3, f'{mp4}: silent clip has audible MP4 audio')
+    if clock.platform == 'nes' and 'quiet_audio' in clock.meta:
+        result.update(verify_quiet_audio(mp4, ref, dec, clock.meta['quiet_audio']))
+        return result
+    if constant:
         result['audio'] = 'silent: constant level kept'
         return result
 

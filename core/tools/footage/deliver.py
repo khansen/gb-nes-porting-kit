@@ -65,6 +65,12 @@ def nes_start_sample(audio, first):
     return round((audio['first_onset_seconds'] + (first - audio['calibration_frame']) / NES_FPS) * RATE)
 
 
+def nes_quiet_limits(audio, start):
+    """Translate a quiet take's WAV limits to clip samples and normalized amplitude."""
+    settled = round(audio['startup_skip_frames'] * RATE / NES_FPS)
+    return {'from_sample': max(0, settled - start), 'peak_limit': audio['peak_limit'] / 32768}
+
+
 def deliver_one(game, c, machine, check, redo):
     import numpy as np
     label = c['clip']
@@ -88,9 +94,12 @@ def deliver_one(game, c, machine, check, redo):
     dest.mkdir(parents=True)
     n = last - first + 1
     wav, master, preview = dest / f'{label}.wav', dest / f'{label}_master.mkv', dest / f'{label}_4x.mp4'
+    extra = {}
     if machine == 'nes':
         audio = check['audio']
         start = nes_start_sample(audio, first)
+        if audio.get('silent_session'):
+            extra['quiet_audio'] = nes_quiet_limits(audio, start)
         samples = round(n * RATE / NES_FPS)
         if start < 0:
             # The WAV begins just after power-on. Pad with silence only if the
@@ -126,7 +135,7 @@ def deliver_one(game, c, machine, check, redo):
         'status': 'encoded-and-verified', 'session': c['session'], 'inputs': inputs,
         'first_frame': first, 'last_frame': last, 'frames': n, 'fps': fps, 'timestamp_mode': timing,
         'duration_seconds': samples / RATE, 'sample_rate': RATE, 'audio_samples': samples,
-        'audio_start_sample': start, 'leading_silence_samples': max(0, -start), 'clipped_audio_samples': clipped,
+        'audio_start_sample': start, 'leading_silence_samples': max(0, -start), 'clipped_audio_samples': clipped, **extra,
         'lossless_master_verified': True, 'rgb_frames_sha256': hashes, 'provenance': capture.get('provenance'),
         'listening_review': 'not performed', 'files_sha256': {f.name: sha256(f) for f in (master, preview, wav)}})
     print(label, machine, n, 'frames delivered', flush=True)

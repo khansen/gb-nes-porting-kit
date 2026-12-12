@@ -49,6 +49,7 @@ def nes_audio(take, frames, *, allow_silent=False):
         return {
             'passed': intact and 2 * peak <= LOUD, 'silent_session': True,
             'startup_skip_frames': POWER_ON_SETTLING if skip else 0, 'max_abs_after_startup': peak,
+            'peak_limit': LOUD / 2,
             'clipped_samples': clipped, 'audio_frames': duration_frames, 'video_frames': frames,
             'wav_start_frames': WAV_START_FRAMES,
             'limits': 'No sound onset to measure synchronization. Cuts assume the nominal FCEUX WAV start.'}
