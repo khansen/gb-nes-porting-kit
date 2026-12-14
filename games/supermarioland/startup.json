@@ -1,0 +1,12 @@
+{
+  "source_frame": 400,
+  "stable_frames": 20,
+  "search_frames": 180,
+  "hold_frames": 120,
+  "nes_colors": [57, 39, 28, 15],
+  "bezel_outside_in": [[40, 16], [2, 0], [2, 32], [4, 15]],
+  "side_row": 9,
+  "left_tiles": [5, 5, 5, 5, 5, 2],
+  "right_tiles": [1, 5, 5, 5, 5, 5],
+  "power_seeds": [85, 163]
+}

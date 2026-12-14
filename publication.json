@@ -5,6 +5,11 @@
       "stubs": {
         "games/tetris/tetris.asm": "6c78badf22a19e68dbf0df36179e76c25e9289118ddde5e8052efcf6e2e0107f"
       }
+    },
+    "supermarioland": {
+      "stubs": {
+        "games/supermarioland/supermarioland.asm": "a720b9e8a51c2dc798b452a3937d46646c4c4099ce6cb824d0c9cd4d2952f31a"
+      }
     }
   },
   "root_stubs": {}
