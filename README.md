@@ -26,6 +26,8 @@ The [testing guide](docs/TESTING.md#dependency-check) explains game-specific che
 - [Workflow](docs/WORKFLOW.md): private implementation and public contributions.
 - [Testing](docs/TESTING.md): how acceptance testing works, host checks and emulator setup.
 - [Comparison footage](docs/FOOTAGE.md): Game Boy / NES comparison clips and side-by-side videos.
+- [Listening pairs](docs/LISTENING.md) for track-by-track audio review.
+- [Documenting a port](docs/DOCUMENTATION.md) for the next developer.
 - [NES targets](docs/TARGETS.md): supported mappers, sizes and cartridge headers.
 - [Assembly style](docs/ASSEMBLY_STYLE.md): conventions, source examples and PPU streams.
 - [Framework requirements](REQUIREMENTS.md).

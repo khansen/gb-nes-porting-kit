@@ -108,6 +108,46 @@ omissions in the pack.
 Each [game](../README.md#games) documents its acceptance command, input binding,
 coverage and evidence format. Follow that contract before interpreting a pass.
 
+### Choosing the cases
+
+For each output, record what the original supplies, what is compared and
+what remains unobserved. A position trace can miss an invisible sprite.
+The NES [priority decision](https://www.nesdev.org/wiki/PPU_rendering)
+uses the background pattern's zero value. Inverting both bitplanes can
+exchange zero and three even if a palette change restores the visible
+colors. Compare a rear-priority sprite over both transparent and opaque
+pixels after conversion.
+
+Find the highest reachable jump or busiest frame from the rules and
+inputs. Check both sides of each boundary, including wraparound. Test
+each persistent mode at victory, timeout, death and return to title.
+For any impossible combination, record the rule that excludes it.
+
+When fitting to observations, reserve untouched inputs first. Record hashes
+for the inputs and freeze the candidate and comparison before opening them.
+Keep raw failures. A case used to tune a fix becomes a regression test and
+needs a new independent holdout. Change one known observation at a time
+to prove that a control fails for the intended reason.
+
+### Hardware playtest
+
+Record the candidate hash, console and region, cartridge, display or capture
+path and features that can intercept input or reset. Play through to the
+title return. Try reset during play and transitions. Note split stability,
+crowded sprite lines and audio balance along with any steps left untried.
+
+## Before calling a port complete
+
+- [ ] Inventory [outputs and gaps](#choosing-the-cases) for state, pixels and audio against the original.
+- [ ] Exercise [reachable maxima](#choosing-the-cases), including the last valid value and its neighbors.
+- [ ] Take game-wide modes through [every reachable ending](#choosing-the-cases).
+- [ ] [Seal holdouts before fitting](#choosing-the-cases) and prove each new comparison catches a deliberate fault.
+- [ ] Play the identified build on a [physical console](#hardware-playtest).
+- [ ] Compare both drivers with a [listening pair](LISTENING.md).
+- [ ] Write a [revision-specific glitch policy](DOCUMENTATION.md#reading-map). Preserve logic quirks, exclude crashes and decide how to handle sound-hardware effects and slowdown.
+- [ ] Check [behind-background sprite pixels](#choosing-the-cases), especially with inverted bitplanes.
+- [ ] Inspect both [edges of any wider view](FOOTAGE.md#wide-views) for pop-in, early removal and invisible limits.
+
 ## Dependency check
 
 Run `make doctor` before setup. It reports installed paths and available versions,
