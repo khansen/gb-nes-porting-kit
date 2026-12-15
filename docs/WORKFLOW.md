@@ -1,5 +1,24 @@
 # Operator workflow
 
+## Starting a new game
+
+Record these decisions in the private port plan before the first milestone.
+
+- Draw the original viewport inside the NES picture. Mark the status bar and
+  bezel. For a wider view, specify where the camera stops, which objects appear
+  beyond the original edges and where the player can interact with them.
+- Identify the original revision and set a glitch policy. Distinguish logic
+  quirks, crashes, sound hardware effects and slowdown.
+- Schedule a console playtest and a [listening pair](LISTENING.md) from the
+  first milestone. Use the [testing checklist](TESTING.md#before-calling-a-port-complete)
+  to track what each comparison covers as features land.
+- Follow the [documentation guide](DOCUMENTATION.md) as code lands. Store
+  evidence outside tracked source and link to it with relative paths. Record
+  the build hash and command alongside each result.
+- Give each stop rule a measurement, a unit and an explicit tolerance. For
+  example, stop if a checkpoint differs by even one completed update. Count
+  video frames separately.
+
 ## Implement a game privately
 
 Use a Git clone and follow the selected [game's instructions](../README.md#games).
