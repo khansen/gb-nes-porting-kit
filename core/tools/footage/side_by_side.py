@@ -1,8 +1,7 @@
 """Frame-paired Game Boy / NES comparison videos made from delivered clips.
 
-Picture only: the Game Boy picture on the left and the NES game area (the
-pack's viewport) on the right, each scaled 6x with nearest neighbour into one
-1920x864 frame. There is no text, border or gap; titles belong in the editor.
+Place the Game Boy picture on the left and the NES presentation crop on
+the right. Scale both by 6 with nearest neighbour, including optional labels.
 
 Each clip gets two versions, each with one machine's unaltered audio, timed to
 that machine's clock:
@@ -20,13 +19,11 @@ from pathlib import Path
 
 from footage.deliver import LIBRARY
 from footage.files import SetupError, code_sha256, digest, dump, load, sha256
-from footage.media import RATE, frame_times, timestamp_filter, write_png
+from footage.media import GB_SIZE, NES_SIZE, RATE, frame_times, timestamp_filter, write_png
 
 HERE = Path(__file__).parent
 SCALE = 6
-PW, PH = 160 * SCALE, 144 * SCALE
-W, H = 2 * PW, PH
-PANEL_X = {'gb': 0, 'nes': PW}
+GB_W, GB_H = GB_SIZE
 
 
 def require(condition, message):
@@ -44,7 +41,7 @@ class Delivered:
         self.master = self.dir / f'{label}_master.mkv'
         self.wav = self.dir / f'{label}.wav'
         self.frames, self.fps = self.meta['frames'], float(self.meta['fps'])
-        self.size = (256, 240) if machine == 'nes' else (160, 144)
+        self.size = NES_SIZE if machine == 'nes' else GB_SIZE
         for f in (self.master, self.wav):
             require(sha256(f) == self.meta['files_sha256'][f.name], f'{f} changed since delivery')
 
@@ -105,18 +102,14 @@ def pairing(c, count):
     return f'first {count} of {c.frames} frames (last {c.frames - count} not shown)'
 
 
-def compose(gb, nes, lcd):
-    import numpy as np
-    return np.concatenate([gb, nes[lcd]], axis=1).repeat(SCALE, 0).repeat(SCALE, 1)
-
-
-def render(out, label, audio, gb, nes, lcd):
+def render(out, label, audio, gb, nes, layout):
+    width, height = layout.size(SCALE)
     clock = nes if audio == 'nes' else gb
     stem = out / f'{label}_sbs_{audio}-audio'
     files = {'master': stem.with_name(stem.name + '_master.mkv'), 'mp4': stem.with_suffix('.mp4'),
              'still': stem.with_name(stem.name + '_still.png')}
     vf = timestamp_filter(clock.pts_samples(), clock.fps)
-    head = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}',
+    head = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{width}x{height}',
             '-r', f'{clock.fps}', '-i', '-', '-i', str(clock.wav), '-map', '0:v', '-map', '1:a',
             '-vf', vf, '-fps_mode', 'passthrough', '-enc_time_base', f'1:{RATE}']
     encoders = [
@@ -129,7 +122,7 @@ def render(out, label, audio, gb, nes, lcd):
     sources = [paired(gb, clock.frames), paired(nes, clock.frames)]
     try:
         for i, (g, n) in enumerate(zip(*sources)):
-            frame = compose(g, n, lcd)
+            frame = layout.compose(g, n).repeat(SCALE, 0).repeat(SCALE, 1)
             for e in encoders:
                 e.stdin.write(frame.tobytes())
             if i == still_at:
@@ -152,14 +145,15 @@ def render(out, label, audio, gb, nes, lcd):
             'outputs': {k: {'path': f.name, 'sha256': sha256(f)} for k, f in files.items()}}
 
 
-def decode(path):
+def decode(path, layout):
     import numpy as np
+    width, height = layout.size(SCALE)
     proc = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', str(path), '-map', '0:v', '-fps_mode', 'passthrough',
                              '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
     try:
-        while raw := proc.stdout.read(W * H * 3):
-            require(len(raw) == W * H * 3, f'{path}: partial frame')
-            yield np.frombuffer(raw, np.uint8).reshape(H, W, 3)
+        while raw := proc.stdout.read(width * height * 3):
+            require(len(raw) == width * height * 3, f'{path}: partial frame')
+            yield np.frombuffer(raw, np.uint8).reshape(height, width, 3)
         proc.stdout.close()
         require(proc.wait() == 0, f'{path}: decode failed')
     finally:
@@ -188,7 +182,24 @@ def verify_quiet_audio(mp4, ref, dec, limits):
     return result
 
 
-def verify(out, v, gb, nes, lcd):
+def verify_frame(frame, gb, nes, layout, where):
+    """Check each source rectangle, including the NES margins, independently of composition."""
+    import numpy as np
+    small = frame[::SCALE, ::SCALE]
+    left, right = small[:, :GB_W], small[:, GB_W:]
+    top = layout.gb_top
+    require(np.array_equal(left[top:top + GB_H], gb), f'{where}: GB picture differs')
+    require(np.all(left[layout.header:top] == 24) and np.all(left[top + GB_H:] == 24),
+            f'{where}: GB padding differs')
+    require(np.array_equal(right[layout.header:], nes[layout.panel]), f'{where}: NES picture differs')
+    if layout.labels:
+        for i, (panel, offset) in enumerate(((left, 0), (right, layout.window[0] - layout.nes[0]))):
+            caption = layout.caption(panel.shape[1], layout.labels[i], offset)
+            require(np.array_equal(panel[:layout.header], caption), f'{where}: label {i} differs')
+    require(np.array_equal(frame, small.repeat(SCALE, 0).repeat(SCALE, 1)), f'{where}: blocks not uniform')
+
+
+def verify(out, v, gb, nes, layout):
     """Every master pixel equals its source; MP4 frames and audio line up with the master."""
     import numpy as np
     clock = nes if v['audio'] == 'nes' else gb
@@ -211,16 +222,11 @@ def verify(out, v, gb, nes, lcd):
         for j, other, _ in buf:
             if j != i and not np.array_equal(other, own) and int(np.abs(m4 - other).sum()) <= err:
                 misplaced.append(i)
-    streams = [decode(master), decode(mp4), paired(gb, clock.frames), paired(nes, clock.frames)]
+    streams = [decode(master, layout), decode(mp4, layout), paired(gb, clock.frames), paired(nes, clock.frames)]
     n = 0
     try:
         for i, (m, m4, g, ne) in enumerate(zip(*streams)):
-            for side, src in (('gb', g), ('nes', ne[lcd])):
-                x = PANEL_X[side]
-                p = m[:, x:x + PW]
-                small = p[::SCALE, ::SCALE]
-                require(np.array_equal(small, src), f'{master}: {side} picture differs at frame {i}')
-                require(np.array_equal(p, small.repeat(SCALE, 0).repeat(SCALE, 1)), f'{master}: blocks not uniform at {i}')
+            verify_frame(m, g, ne, layout, f'{master}: frame {i}')
             buf.append((i, m, m4))
             if i == 1:
                 judge(0)
@@ -275,8 +281,9 @@ def make(game, label, redo=False):
             raise SetupError(f'{label} has not been delivered')
         meta = load(path)
         sources[machine] = digest({k: v for k, v in meta.items() if k != 'inputs'})
-    inputs = {'clips': sources, 'viewport': list(game.viewport),
-              'code': code_sha256(HERE / 'side_by_side.py', HERE / 'media.py')}
+    layout = game.layout
+    inputs = {'clips': sources, 'layout': layout.record(),
+              'code': code_sha256(HERE / 'side_by_side.py', HERE / 'media.py', HERE / 'layout.py')}
     if (out / 'side-by-side.json').exists() and not redo and load(out / 'side-by-side.json').get('inputs') == inputs:
         print(label, 'side-by-side already made; pass --redo to replace it', flush=True)
         return
@@ -284,11 +291,11 @@ def make(game, label, redo=False):
         shutil.rmtree(out)
     out.mkdir(parents=True)
     gb, nes = Delivered(game, 'gb', label), Delivered(game, 'nes', label)
-    report = {'clip': label, 'inputs': inputs, 'canvas': [W, H], 'scale': SCALE, 'left': 'Game Boy',
+    report = {'clip': label, 'inputs': inputs, 'canvas': list(layout.size(SCALE)), 'scale': SCALE, 'left': 'Game Boy',
               'right': 'NES game area', 'versions': {}}
     for audio in ('nes', 'gb'):
-        v = render(out, label, audio, gb, nes, game.lcd)
-        v['verification'] = verify(out, v, gb, nes, game.lcd)
+        v = render(out, label, audio, gb, nes, layout)
+        v['verification'] = verify(out, v, gb, nes, layout)
         report['versions'][audio] = v
     dump(out / 'side-by-side.json', report)
     print(label, 'side-by-side made and verified', flush=True)

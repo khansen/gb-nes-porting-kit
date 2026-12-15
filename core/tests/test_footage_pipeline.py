@@ -157,11 +157,56 @@ class PipelineTests(unittest.TestCase):
         side_by_side.make(game, 'game')
         report = load(game.output / 'side-by-side/game/side-by-side.json')
         self.assertEqual(set(report['versions']), {'nes', 'gb'})
+        self.assertEqual(report['canvas'], [1920, 864])
+        self.assertIsNone(report['inputs']['layout']['labels'])
         # Nothing is redone while inputs are unchanged.
         before = (game.output / 'library/game/clip.json').read_bytes()
         checks.check(game, 'play')
         deliver.deliver(game, 'game')
         self.assertEqual((game.output / 'library/game/clip.json').read_bytes(), before)
+
+    def test_wide_video_keeps_the_extra_pixels_outside_the_comparison(self):
+        from footage import checks, deliver, side_by_side
+        panel = {'x': 0, 'y': 24, 'width': 256, 'height': 160}
+        labels = {'gb': 'GAME BOY', 'nes': 'NES - WIDE'}
+        layout = {'nes': panel, 'labels': labels}
+        recipes = self.game.recipes
+        session = load(recipes / 'sessions/play.json')
+        session['anchors'] = {'scene': {'screen': {'gb_frame': START['gb'] + 5}, 'after': 'gameplay_start'}}
+        dump(recipes / 'sessions/play.json', session)
+
+        def configured(options):
+            dump(recipes / 'footage.json', {**CONFIG, 'layout': options})
+            return Game('demo', recipes, self.game.output, pack=self.root / 'pack.json')
+
+        game = configured(layout)
+        self.assertTrue(checks.check(game, 'play'))
+        check_path = game.output / 'takes/play/check.json'
+        result = load(check_path)
+        self.assertEqual(result['anchors']['nes']['scene'], START['nes'] + 1)
+        self.assertEqual(result['pictures']['game']['differing_frames'], 1)
+        self.assertEqual(result['pictures']['game']['pixels_in_no_game_shade'], 0)
+        deliver.deliver(game, 'game')
+        side_by_side.make(game, 'game')
+        out = game.output / 'side-by-side/game'
+        report = load(out / 'side-by-side.json')
+        self.assertEqual(report['canvas'], [2496, 1032])
+        self.assertEqual(report['inputs']['layout'],
+                         {'nes': [0, 24, 256, 160], 'gb_window': [48, 32, 160, 144], 'labels': labels})
+        for version in report['versions'].values():
+            self.assertTrue(version['verification']['master_pictures_equal_sources'])
+            self.assertTrue(version['verification']['master_audio_identical_to_wav'])
+            master = out / version['outputs']['master']['path']
+            size = subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                                            '-show_entries', 'stream=width,height', '-of', 'csv=p=0', master])
+            self.assertEqual(size.strip(), b'2496,1032')
+        # Shift only the comparison window. The extra grey column now prevents
+        # a match, even though the wide presentation crop did not change.
+        shifted = configured({**layout, 'gb_window': {'x': 47, 'y': 32}})
+        with self.assertRaisesRegex(SetupError, 'check it again'):
+            deliver.deliver(shifted, 'game')
+        with self.assertRaisesRegex(SetupError, 'scene'):
+            checks.check(shifted, 'play')
 
     def test_changed_cut_makes_the_check_and_delivery_out_of_date(self):
         from footage import checks, deliver, library
@@ -388,6 +433,51 @@ class PipelineTests(unittest.TestCase):
         (self.game.recipes / 'clips.json').write_text(json.dumps(clips))
         with self.assertRaises(SetupError):
             checks.check(self.game, 'play')
+
+
+@unittest.skipUnless(np is not None, 'needs NumPy')
+class LayoutTests(unittest.TestCase):
+    def test_off_centre_window_and_master_faults(self):
+        from footage import side_by_side
+        from footage.layout import Layout
+        layout = Layout.read((8, 10, 240, 180), {'gb_window': {'x': 25, 'y': 43},
+                                               'labels': {'gb': 'GB', 'nes': 'NES'}})
+        gb = np.full((144, 160, 3), 90, np.uint8)
+        nes = np.full((240, 256, 3), 30, np.uint8)
+        nes[10:190, 8:248] = 100
+        nes[43:187, 25:185] = gb
+        nes[10, 8], nes[189, 247] = 40, 55
+        image = layout.compose(gb, nes)
+        self.assertEqual(image.shape, (192, 400, 3))
+        np.testing.assert_array_equal(image[45:189, :160], gb)
+        np.testing.assert_array_equal(image[12:, 160:], nes[10:190, 8:248])
+        self.assertTrue(np.all(image[12:45, :160] == 24))
+        self.assertTrue(np.all(image[189:, :160] == 24))
+        self.assertEqual(np.count_nonzero(image[11, :, 0] == 90), 320)
+        self.assertTrue(np.all(image[11, 177:337, 0] == 90))
+        for label in (image[:11, :160], image[:11, 160:]):
+            self.assertTrue(np.any(label == 244))
+        frame = image.repeat(6, 0).repeat(6, 1)
+        side_by_side.verify_frame(frame, gb, nes, layout, 'fixture')
+        for y, x, value, reason in ((12, 160, 40, 'NES picture'), (191, 399, 55, 'NES picture'),
+                                    (45, 0, 90, 'GB picture'), (189, 0, 24, 'GB padding'),
+                                    (11, 177, 90, 'label 1'), (2, 75, 244, 'label 0')):
+            self.assertEqual(frame[y * 6, x * 6, 0], value)
+            broken = frame.copy()
+            broken[y * 6, x * 6, 0] ^= 1
+            with self.assertRaisesRegex(RuntimeError, reason):
+                side_by_side.verify_frame(broken, gb, nes, layout, 'fixture')
+        self.assertEqual(frame[-1, -1, 0], 55)
+        frame[-1, -1, 0] ^= 1
+        with self.assertRaisesRegex(RuntimeError, 'uniform'):
+            side_by_side.verify_frame(frame, gb, nes, layout, 'fixture')
+
+    def test_unlabelled_default_is_the_original_pair(self):
+        from footage.layout import Layout
+        layout = Layout.read((50, 48, 160, 144), {})
+        gb = np.zeros((144, 160, 3), np.uint8)
+        nes = np.arange(240 * 256 * 3, dtype=np.uint8).reshape(240, 256, 3)
+        np.testing.assert_array_equal(layout.compose(gb, nes), np.concatenate([gb, nes[48:192, 50:210]], axis=1))
 
 
 @unittest.skipUnless(np is not None, 'needs NumPy')

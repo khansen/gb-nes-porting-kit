@@ -79,8 +79,7 @@ A recipe folder holds `footage.json`, `sessions/` and `clips.json`.
 | `compare` | Per event: `all` (counts agree on every frame from gameplay start) or `until_original_stops` (up to the original's last occurrence) |
 | `gb_driver` | Optional `module:Class` that plays the original ROM with the same events, looked up in the recipe folder first, then in the pack's `tools/`. Without it, the original gets controller input only. |
 | `extensions` | Optional `{"nes": [{"script": "file.lua", "settings": {...}}]}`: Lua scripts in the recipe folder that the NES capture loads; see [extensions](#extensions) |
-
-The NES game area is the pack's `viewport`.
+| `layout` | Optional presentation rectangle, comparison window and labels for [wide views](#wide-views) |
 
 **Sessions:**
 - Each session is played once on each machine, from power-on.
@@ -110,9 +109,9 @@ The NES game area is the pack's `viewport`.
 - `gameplay_start` comes from `footage.json` and is found during capture.
 - **Screen anchors** are defined per session:
   `"anchors": {"title": {"screen": {"gb_frame": 800}, "after": "power_on"}}`.
-  - On each machine, a screen anchor is the first frame after `after` whose game
-    area shows Game Boy frame N, compared as game shades. On a screen that stays
-    still, that is where the screen begins, not frame N itself.
+  - Find the first frame after `after` that shows Game Boy frame N in game
+    shades. On NES, use only the [comparison window](#wide-views). On a
+    still screen the anchor falls at the beginning of the hold.
   - `after` names `power_on`, `gameplay_start` or an earlier screen anchor.
   - `check` resolves screen anchors from both takes and records every anchor in
     `check.json`. Cuts use those anchors.
@@ -125,6 +124,39 @@ The NES game area is the pack's `viewport`.
   separate cuts on each machine, put those objects under `nes` and `gb`.
 - Prefer anchors to per-machine frame numbers: another implementation's
   timing will differ.
+
+## Wide views
+
+Omit `layout` for a pack whose `viewport` already frames a 160×144 picture.
+To show extra scenery, put this member in `footage.json`. All coordinates
+are absolute pixels from the top left of the 256×240 NES frame.
+
+```json
+{
+  "layout": {
+    "nes": {"x": 0, "y": 48, "width": 256, "height": 144},
+    "gb_window": {"x": 48, "y": 48},
+    "labels": {"gb": "GAME BOY", "nes": "NES - WIDE"}
+  }
+}
+```
+
+| Field | Effect |
+| --- | --- |
+| `nes` | Rectangle shown on the right of the check sheet and side-by-side videos. Defaults to the pack viewport. Must fit the NES frame. |
+| `gb_window` | Top left of the 160×144 comparison window inside `nes`. Defaults to the pack viewport's origin when that viewport is 160×144. Required for larger viewports. |
+| `labels` | Optional pair of captions above the images. Use A–Z, digits, spaces and hyphens. Each name needs 6 pixels per character minus 1 and must fit its panel. A cyan line under each label marks the common width. |
+
+In this example the NES panel includes 48 extra pixels on each side.
+Only columns 48–207 and rows 48–191 participate in shade comparisons and
+screen anchors. For a taller panel, the Game Boy image aligns vertically with
+the window. The remaining space on the left is padded. Full-frame masters
+in each clip library retain the original capture dimensions.
+
+The window is fixed for the recipe. If a camera moves relative to the
+original, the report will include that displacement. Check both exposed
+edges separately for changes in object visibility, shot travel and reachable
+terrain. The window never shifts to improve a match.
 
 ## Capture
 
@@ -190,9 +222,10 @@ returns a function, which the capture calls once before frame 1 with a table:
 
 Takes record the scripts and settings, so a change records the take again.
 
-**Out of date.** A take is recorded again when any of these changes: the ROM,
-the emulator, the binding's addresses, the session's recipe, `footage.json`, the
-capture code or the driver's sources.
+**Out of date.** Changes to the ROM, emulator, event binding, session
+recipe, capture settings, capture code or driver sources invalidate the
+affected takes. A layout change alone reuses them. Run `after-capture` to
+refresh the checks and presentations.
 
 ## Takes
 
@@ -268,16 +301,22 @@ original's sample-clock timing, including short frames while the LCD is off.
 frames.
 
 **Side-by-side videos** go to `side-by-side/<clip>/`:
-- The Game Boy picture is on the left and the NES game area on the right, each
-  6× in one 1920×864 frame, with no text.
+- The Game Boy picture is on the left and the NES panel on the right.
+  Both use the same 6× nearest-neighbor scale. A pair of 160×144 panels
+  without labels gives 1920×864. The [wide example](#wide-views) gives
+  2496×936 including the 12-row caption band before scaling.
 - There are two versions, each with one machine's unaltered audio and timing
   (`_nes-audio`, `_gb-audio`).
 - Frames are paired by number. If the other clip is shorter, its last frame holds.
-- Every pixel and the audio are verified against the delivered clips.
+- The lossless master must preserve every displayed source pixel, including
+  side extensions, and the selected WAV samples. Checks also cover padding,
+  captions and uniform scale blocks. MP4 checks concern timing, frame
+  alignment and audio quality. See `side-by-side.json` for the layout,
+  canvas dimensions, pairing and verification results.
 
 **Redoing work.** A delivered clip depends on both takes, its session's check
 results, its recipe entry and the delivery code. A side-by-side video depends
-on its two delivered clips. Re-checking an unchanged session, for example after
+on its two delivered clips and the presentation layout. Re-checking an unchanged session, for example after
 an edit to the checking code that leaves the results the same, does not
 redeliver its clips.
 

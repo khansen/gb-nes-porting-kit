@@ -277,18 +277,16 @@ def pictures(game, s, nes_take, gb_take, nes, gb, anchors, shade):
 
 
 def sheet(game, path, samples, nes_take, gb_take):
-    """Sample frames, Game Boy left and NES game area right, one pair per row (no text)."""
+    """Sample frames using the same panels as the side-by-side video."""
     import numpy as np
     if not samples:
         return
     greys = np.array(GB_GREYS, np.uint8)
     gb_pics = gb_shades(gb_take / 'shades')
-    rows, cols = game.lcd
     wanted = {nf for nf, _ in samples}
-    nes_pics = {f: rgb[rows, cols].copy() for f, rgb in nes_frames(nes_take / 'frames.gd.zst', min(wanted), max(wanted))
+    nes_pics = {f: rgb for f, rgb in nes_frames(nes_take / 'frames.gd.zst', min(wanted), max(wanted))
                 if f in wanted}
-    gap = np.full((144, 8, 3), 24, np.uint8)
-    write_png(path, np.concatenate([np.concatenate([greys[gb_pics[gf - 1]], gap, nes_pics[nf]], axis=1)
+    write_png(path, np.concatenate([game.layout.compose(greys[gb_pics[gf - 1]], nes_pics[nf], gap=8)
                                     for nf, gf in samples], axis=0))
 
 
@@ -304,7 +302,9 @@ def fingerprint(game, name):
     here = Path(__file__).parent
     return {**captures, 'recipe': game.recipe_sha256(s), 'cuts': digest([[c['clip'], c['cut']] for c in game.session_clips(name)]),
             'config': digest(game.config), 'viewport': list(game.viewport),
-            'code': code_sha256(here / 'checks.py', here / 'anchors.py', here / 'project.py', here / 'media.py')}
+            'layout': game.layout.record(),
+            'code': code_sha256(here / 'checks.py', here / 'anchors.py', here / 'project.py', here / 'media.py',
+                                here / 'layout.py')}
 
 
 def check(game, name, redo=False):

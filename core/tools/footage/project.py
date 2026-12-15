@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 from footage.files import SetupError, load, sha256
+from footage.layout import Layout, rectangle
 
 KIT = Path(__file__).resolve().parents[3]
 DEFAULT_OUTPUT = KIT / 'build/footage'
@@ -35,9 +36,8 @@ class Game:
         require((self.recipes / 'footage.json').is_file(), f'{self.recipes} has no footage.json')
         self.config = load(self.recipes / 'footage.json')
         self._validate_config()
-        v = self.pack['viewport']
-        require((v['width'], v['height']) == (160, 144), 'the pack viewport must hold one 160x144 Game Boy picture')
-        self.viewport = (v['x'], v['y'], v['width'], v['height'])
+        self.viewport = rectangle(self.pack.get('viewport'))
+        self.layout = Layout.read(self.viewport, self.config.get('layout', {}))
         self.output = Path(output or os.environ.get('FOOTAGE_DIR') or DEFAULT_OUTPUT / name).resolve()
 
     def _validate_config(self):
@@ -82,8 +82,7 @@ class Game:
     @property
     def lcd(self):
         """NES picture rows and columns that hold the Game Boy picture."""
-        x, y, w, h = self.viewport
-        return slice(y, y + h), slice(x, x + w)
+        return self.layout.lcd
 
     def session_names(self):
         return sorted(p.stem for p in (self.recipes / 'sessions').glob('*.json'))

@@ -56,6 +56,32 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(set(self.game.recipe_sha256(play)), {'play.json', 'play.masks'})
         self.assertEqual(self.game.lcd, (slice(32, 176), slice(48, 208)))
 
+    def test_wide_pack_needs_an_explicit_window(self):
+        pack = self.root / 'pack.json'
+        dump(pack, {**PACK, 'viewport': {'x': 0, 'y': 24, 'width': 256, 'height': 168}})
+        with self.assertRaisesRegex(SetupError, 'gb_window'):
+            Game('demo', self.root, pack=pack)
+        for x in (0, 23, 96):
+            dump(self.root / 'footage.json', {**CONFIG, 'layout': {'gb_window': {'x': x, 'y': 48}}})
+            game = Game('demo', self.root, pack=pack)
+            self.assertEqual(game.lcd, (slice(48, 192), slice(x, x + 160)))
+            self.assertEqual(game.layout.size(6), (2496, 1008))
+
+    def test_layout_rejects_clipping_and_invalid_labels(self):
+        panel = {'x': 0, 'y': 32, 'width': 256, 'height': 144}
+        for bad in ({'nes': {**panel, 'width': 159}}, {'nes': {**panel, 'x': 1}},
+                    {'nes': {**panel, 'y': -1}}, {'nes': {**panel, 'height': 209}},
+                    {'nes': {**panel, 'width': 190}}, {'nes': {**panel, 'x': False}},
+                    {'gb_window': {'x': 49, 'y': 32}}, {'gb_window': {'x': 48, 'y': 31}},
+                    {'gb_window': {'x': 47, 'y': 32}}, {'gb_window': {'x': 48, 'y': 33}},
+                    {'gb_window': {'x': 48.0, 'y': 32}}, {'window': [0, 0]},
+                    {'labels': {'gb': 'GB'}}, {'labels': {'gb': 'X' * 27, 'nes': 'NES'}},
+                    {'labels': {'gb': 'GB', 'nes': '   '}}, {'labels': {'gb': 'GB', 'nes': '?'}}):
+            with self.subTest(bad=bad):
+                dump(self.root / 'footage.json', {**CONFIG, 'layout': bad})
+                with self.assertRaises(SetupError):
+                    Game('demo', self.root, pack=self.root / 'pack.json')
+
     def test_allow_silent_requires_a_boolean(self):
         path = self.root / 'sessions/menus.json'
         session = load(path)
