@@ -1,0 +1,244 @@
+{
+  "schema": 1,
+  "game": "supermarioland",
+  "scope": "Bounded black-box checks. Uncovered rows form the backlog.",
+  "requirements": [
+    {
+      "id": "B01",
+      "category": "build",
+      "requirement": "Use the specified DMG revision and NES target",
+      "observation": "Full image hashes, header, sizes and vectors",
+      "setup": "Supply operator images and local binding",
+      "interface_needs": [],
+      "status": "covered",
+      "public_checks": [
+        "games/supermarioland/tests/test_startup.py",
+        "games/supermarioland/tests/test_replay.py"
+      ]
+    },
+    {
+      "id": "H01",
+      "category": "hardware",
+      "requirement": "Initialize video safely on each start",
+      "observation": "Hardware bus, DMA window, verified corruption and fresh rendering",
+      "setup": "Two power patterns and Reset per core",
+      "interface_needs": [],
+      "status": "covered",
+      "public_checks": [
+        "games/supermarioland/tests/startup.lua",
+        "games/supermarioland/tests/test_startup.py"
+      ]
+    },
+    {
+      "id": "S01",
+      "category": "behavior",
+      "requirement": "Present the stable title and extensions",
+      "observation": "Every palette-index pixel and five one-pixel controls",
+      "setup": "No buttons, source frame 400 and stable successors",
+      "interface_needs": [],
+      "status": "covered",
+      "public_checks": [
+        "games/supermarioland/tests/startup.lua",
+        "games/supermarioland/tests/test_startup.py"
+      ]
+    },
+    {
+      "id": "A01",
+      "category": "behavior",
+      "requirement": "Rotate three demos, wrap and allow a real Start",
+      "observation": "Title dwell, ordered identity and terrain crops, return and response to jump",
+      "setup": "attract-cycle and attract-start from power",
+      "interface_needs": [],
+      "status": "covered",
+      "public_checks": [
+        "games/supermarioland/tests/replay.lua",
+        "games/supermarioland/tests/test_replay.py"
+      ]
+    },
+    {
+      "id": "V01",
+      "category": "behavior",
+      "requirement": "Keep HUD and bezel still while the field scrolls. Honor object priority.",
+      "observation": "Opening HUD and field crops only. Scrolling, priority and room framing remain open.",
+      "setup": "1-1 opening before scroll",
+      "interface_needs": [
+        "logical_update"
+      ],
+      "status": "partial",
+      "public_checks": [
+        "games/supermarioland/tests/replay.lua",
+        "games/supermarioland/tests/test_replay.py"
+      ]
+    },
+    {
+      "id": "P01",
+      "category": "behavior",
+      "requirement": "Show movement, jump and landing at the specified samples",
+      "observation": "Entry count, player and terrain crop, centered HUD",
+      "setup": "opening-jump from power",
+      "interface_needs": [
+        "logical_update"
+      ],
+      "status": "covered",
+      "public_checks": [
+        "games/supermarioland/tests/replay.lua",
+        "games/supermarioland/tests/test_replay.py"
+      ]
+    },
+    {
+      "id": "P02",
+      "category": "behavior",
+      "requirement": "Pause and resume once per press",
+      "observation": "Paused polls, timer, player, PAUSE word and jump after release",
+      "setup": "pause-resume from power",
+      "interface_needs": [
+        "logical_update"
+      ],
+      "status": "covered",
+      "public_checks": [
+        "games/supermarioland/tests/replay.lua",
+        "games/supermarioland/tests/test_replay.py"
+      ]
+    },
+    {
+      "id": "P03",
+      "category": "behavior",
+      "requirement": "Scrolling and contacts",
+      "observation": "Landmarks, pickups, score and sprite occlusion",
+      "setup": "Travel past the opening",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "R01",
+      "category": "behavior",
+      "requirement": "Pipe and underground room",
+      "observation": "Entry, room contents and exit landmarks",
+      "setup": "Enter and leave a pipe",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "R02",
+      "category": "behavior",
+      "requirement": "Lower and upper doors",
+      "observation": "Tally, time bands and destination",
+      "setup": "Reach both goals",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "R03",
+      "category": "behavior",
+      "requirement": "Bonus award",
+      "observation": "Starting offer, lock, route and actual reward",
+      "setup": "Enter from an upper door",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "D01",
+      "category": "behavior",
+      "requirement": "Death and recovery",
+      "observation": "Death, checkpoint, game over and title",
+      "setup": "Pit, timeout, continue and later Reset",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "F01",
+      "category": "behavior",
+      "requirement": "Submarine",
+      "observation": "Firing cadence, scroll and survival",
+      "setup": "Reach 2-3, keep long replays diagnostic",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "F02",
+      "category": "behavior",
+      "requirement": "Flight",
+      "observation": "Pose, pressure, shots and survival",
+      "setup": "Reach 4-3, keep long replays diagnostic",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "K01",
+      "category": "behavior",
+      "requirement": "Boss and switch",
+      "observation": "Defeat, switch, hangar and bonus",
+      "setup": "Reach each switch stage",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "K02",
+      "category": "behavior",
+      "requirement": "Final fights",
+      "observation": "Both phases, victory and dissolve",
+      "setup": "Reach late flight",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "E01",
+      "category": "behavior",
+      "requirement": "Ending",
+      "observation": "Rescue, cards, wait and fresh press",
+      "setup": "Finish the last fight",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "E02",
+      "category": "behavior",
+      "requirement": "Quest changes",
+      "observation": "Second quest, two-win select and wrap",
+      "setup": "Finish twice from power",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "M01",
+      "category": "behavior",
+      "requirement": "Music and effects",
+      "observation": "Channel activity, order, pitch and tempo",
+      "setup": "Listen to named actions and transitions",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "V02",
+      "category": "evidence",
+      "requirement": "Track a moving common window",
+      "observation": "Verify displacement independently of pixel agreement",
+      "setup": "Scroll to the final clamp",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    },
+    {
+      "id": "V03",
+      "category": "evidence",
+      "requirement": "Additional comparison footage",
+      "observation": "Worlds 2–4, pipes, goals, bonus, shooters, bosses and ending",
+      "setup": "Verify shared routes from power before recording",
+      "interface_needs": [],
+      "status": "not-covered",
+      "public_checks": []
+    }
+  ]
+}

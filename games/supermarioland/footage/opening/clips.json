@@ -1,0 +1,7 @@
+[
+  {
+    "clip":"jump", "title":"1-1 opening jump", "session":"jump",
+    "setup":"Start from power-on, walk and jump. The guide marks the unscrolled field. The HUD stays centered.",
+    "cut":{"from":["gameplay_start",0],"to":["gameplay_start",76]}
+  }
+]

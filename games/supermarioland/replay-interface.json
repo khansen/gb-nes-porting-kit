@@ -1,0 +1,14 @@
+{
+  "id": "sml-replay/0",
+  "binding_keys": ["interface","pack","rom","sha256","events"],
+  "events": {
+    "play_update": {
+      "binding": "pc",
+      "input": "none",
+      "override": "none",
+      "semantics": "One accepted level-play entry after physical controller sampling, including demo play, pause polls and the step initiating an exit. Excludes loads, title, transitions, waits, bonus and ending."
+    }
+  },
+  "scenario_api": "none",
+  "logical_frame_resynchronization": "initial anchor only"
+}

@@ -86,7 +86,7 @@ A pack for a bank-switched target must address two limits of the current tools:
   current at OAM DMA. CHR bank changes before those sprites are displayed can
   make it inaccurate.
 
-The only shipped pack targets NROM. Host tests cover declarations, headers,
-stub packaging and candidate image checks for every supported mapper. No
-shipped test runs an MMC1 or MMC3 candidate in an emulator, and none runs the
-[shared guards](TESTING.md#shared-hardware-observations).
+Shipped packs target NROM and MMC3. Host tests check target declarations,
+headers, stub packaging and candidate images. See each pack’s testing
+instructions for the emulator checks and hardware guards it actually runs.
+MMC1 coverage is host-only.

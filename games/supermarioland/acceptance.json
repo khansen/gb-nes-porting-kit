@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "sml-basic/0",
+  "binding": "sml-replay/0",
+  "scope": "Startup, natural attract rotation and interruption, bounded 1-1 movement and pause",
+  "cores": [0, 1],
+  "suites": ["startup", "attract", "gameplay"],
+  "cases": {
+    "attract-cycle": {"frames": 6900, "buttons": []},
+    "attract-start": {"frames": 980, "buttons": [[820,3,128],[900,3,128],[946,6,16]]},
+    "opening-jump": {"after_entry": 76, "buttons": [[12,4,1],[30,8,16]]},
+    "pause-resume": {"after_entry": 141, "buttons": [[20,6,128],[35,5,1],[85,3,128],[95,8,16]]}
+  }
+}

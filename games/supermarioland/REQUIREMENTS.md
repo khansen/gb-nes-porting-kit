@@ -1,11 +1,15 @@
-# Startup requirements
+# Super Mario Land · startup and replay requirements
 
 ## Hardware and scope
 
 Use the original DMG image identified by size and SHA-256 in [pack.json](pack.json).
 The candidate must target an NTSC NES with MMC3, 256 KiB PRG-ROM, 64 KiB
 CHR-ROM, no CHR-RAM, no cartridge RAM and no battery. Use a NES 2.0 header.
-The [hardware interface](INTERFACE.md) covers only startup.
+B01 identifies the source and target. H01 covers starts and hardware guards.
+S01 covers the title picture and its controls. The [hardware interface](INTERFACE.md)
+requires a ROM binding only. The replay interface also requires one execution
+event. The picture and hold rules below apply to startup. A pass covers only
+the cases listed in the selected [acceptance manifest](acceptance.json).
 
 ## Picture
 
@@ -45,3 +49,41 @@ each bezel at the changed coordinate. Synthetic events also challenge the
 guard predicates. These checks cover the observed starts. They cannot prove
 every byte was initialized, establish RGB color accuracy or establish safe
 interrupt handling throughout gameplay.
+
+## A01 · Attract
+
+From an idle title, show 1-1, 1-2 and 3-3 in order and cycle back to 1-1.
+Return to the title between demonstrations. Start during a demonstration
+must return to the title. A fresh Start from that title must begin ordinary
+play.
+
+## V01 · Wide presentation
+
+Keep the title backdrop black (`$0F`). Use the full 256-pixel width for
+scrolling levels. The game occupies lines 48–191. Center the 160×16 status
+display at (48,48) and scroll the field below it. Keep the status display
+and bezel stationary. In a settled underground room or bonus game center
+the original scene at (48,48).
+
+During play the universal backdrop, and so the bezel highlight colour,
+is the port's choice. An object behind the background must remain visible
+over open sky and be hidden by opaque scenery as on the original.
+
+## P01–P02 · Bounded play
+
+Start 1-1 with ordinary controller input. Match the declared movement,
+jump, landing and status checkpoints (P01). Start must toggle pause once
+per fresh press. Keep the player and timer stopped while paused, show PAUSE
+near the lower right of the wide field, remove it on resume and restore
+movement (P02). Preserve repeated video samples and compare update counts
+separately from pictures.
+
+## Additional coverage
+
+Track scrolling and contacts (P03), rooms (R01), goals (R02), bonus awards
+(R03), death and recovery (D01), submarine and flight (F01–F02), bosses
+(K01–K02), ending and quest changes (E01–E02) and sound (M01) separately
+in the [coverage map](requirements.json). A startup or bounded replay pass
+makes no claim about unexercised scenes, complete playthroughs, exact sound
+or console behaviour. Report raw timing and outcome differences alongside
+any controlled comparisons.

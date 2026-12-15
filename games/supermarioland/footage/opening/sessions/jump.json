@@ -1,0 +1,7 @@
+{
+  "name": "jump",
+  "kind": "gameplay",
+  "menu_tape": "420:S:3",
+  "frames_after_start": 76,
+  "masks": "jump.txt"
+}

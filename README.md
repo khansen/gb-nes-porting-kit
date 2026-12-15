@@ -11,7 +11,7 @@ interface, scenarios and an empty assembly stub. These files form a **game pack*
 ## Games
 
 - [Tetris](games/tetris/README.md)
-- [Super Mario Land](games/supermarioland/README.md) (startup gate only)
+- [Super Mario Land](games/supermarioland/README.md) (startup, attract and bounded replay pilots)
 
 Choose a game above for build instructions and the exact scope of its tests.
 The initial tests provide a starting point, not whole-game certification.

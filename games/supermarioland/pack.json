@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "supermarioland",
-  "status": "experimental-startup-only",
+  "status": "experimental-startup-and-replay-pilots",
   "source": {
     "model": "DMG",
     "bytes": 65536,
@@ -19,6 +19,8 @@
   "viewport": {"x": 48, "y": 48, "width": 160, "height": 144},
   "stub": "supermarioland.asm",
   "checkpoints": "startup.json",
+  "requirements": "requirements.json",
+  "interface": "interface.json",
   "interface_instructions": "INTERFACE.md",
   "reset_policy": "Require explicit rendering and mapper IRQ disable before VRAM initialization on power and reset."
 }

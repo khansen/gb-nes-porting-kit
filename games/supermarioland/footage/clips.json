@@ -1,0 +1,17 @@
+[
+  {
+    "clip":"boot", "title":"Power to title", "session":"idle",
+    "setup":"Cold power-on with no buttons. Keep each machine's own boot time.",
+    "cut":{"from":["power_on",1],"to":["title",30]}
+  },
+  {
+    "clip":"title", "title":"Title hold", "session":"idle",
+    "setup":"First matching title in the center. Show the complete NES frame.",
+    "cut":{"from":["title",0],"to":["title",119]}
+  },
+  {
+    "clip":"attract", "title":"1-1 demonstration", "session":"idle",
+    "setup":"Idle from power-on. The center guide follows the HUD only during play.",
+    "cut":{"from":["title",620],"to":["title",790]}
+  }
+]

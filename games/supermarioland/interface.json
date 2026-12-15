@@ -1,0 +1,8 @@
+{
+  "id": "hardware/0",
+  "binding_keys": ["interface","pack","rom","sha256"],
+  "implementation_symbols": [],
+  "target_profile": "NTSC NES 2.0 MMC3, 256 KiB PRG-ROM, 64 KiB CHR-ROM, no cartridge RAM",
+  "observations": ["hardware bus", "rendered palette indices"],
+  "setup": ["power-on", "console Reset", "RAM and video memory poisoning", "controller input"]
+}

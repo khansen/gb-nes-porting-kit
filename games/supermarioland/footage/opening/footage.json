@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "interface": "sml-replay/0",
+  "gb_driver": "sml_observer:Original",
+  "events": {"play_update": {"nes":"count"}},
+  "compare": {"play_update":"all"},
+  "gameplay_start": {"event":"play_update","occurrence":1,"plus":0},
+  "nes_colors": [57,39,28,15],
+  "layout": {
+    "nes": {"x":0,"y":48,"width":256,"height":144},
+    "gb_window": {"x":0,"y":48},
+    "labels": {"gb":"GAME BOY","nes":"NES - WIDE"}
+  }
+}

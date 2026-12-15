@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "interface": "hardware/0",
+  "nes_colors": [57,39,28,15],
+  "layout": {
+    "nes": {"x":0,"y":0,"width":256,"height":240},
+    "gb_window": {"x":48,"y":48},
+    "labels": {"gb":"GAME BOY","nes":"NES"}
+  }
+}

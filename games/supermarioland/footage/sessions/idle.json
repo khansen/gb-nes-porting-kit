@@ -1,0 +1,8 @@
+{
+  "name": "idle",
+  "kind": "controller",
+  "menu_tape": "",
+  "frames": 980,
+  "allow_silent": true,
+  "anchors": {"title":{"screen":{"gb_frame":400},"after":"power_on"}}
+}
