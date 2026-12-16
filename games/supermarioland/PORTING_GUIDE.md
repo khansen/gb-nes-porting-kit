@@ -75,6 +75,10 @@ test which changes persist.
 
 ## Decide which clocks matter
 
+For an animated background, watch one tile through a pause and a room
+change on the original. Use the [background animation guide](../../docs/BACKGROUND_ANIMATION.md)
+to choose how to reproduce its timing on the NES.
+
 In the submarine stage, check whether forced scrolling and propeller
 animation read the same frame counter. If they do, check whether a
 VBlank between reads can give them different values in one update.

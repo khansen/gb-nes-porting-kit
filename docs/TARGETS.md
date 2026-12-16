@@ -74,6 +74,8 @@ before enabling those interrupts.
 If the mapper uses separate register selection and data writes, decide
 whether interrupt handlers may change the selection between writes.
 Test interruption at each step and check the bank mapped when execution resumes.
+For a worked comparison of CHR layouts and their costs, see
+[background animation](BACKGROUND_ANIMATION.md).
 
 The shared [hardware guards](../core/tests/hardware_guards.lua) take the
 target's `cartridge_ram_bytes`. With `0`, any CPU access to $6000–$7FFF fails,

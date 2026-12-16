@@ -30,6 +30,7 @@ The [testing guide](docs/TESTING.md#dependency-check) explains game-specific che
 - [Listening pairs](docs/LISTENING.md) for track-by-track audio review.
 - [Documenting a port](docs/DOCUMENTATION.md) for the next developer.
 - [NES targets](docs/TARGETS.md): supported mappers, sizes and cartridge headers.
+- [Background animation](docs/BACKGROUND_ANIMATION.md) compares CHR banks, tile changes and palette swaps.
 - [Assembly style](docs/ASSEMBLY_STYLE.md): conventions, source examples and PPU streams.
 - [Framework requirements](REQUIREMENTS.md).
 - [Bezel template](docs/BEZEL.md): optional, replaceable border artwork.
