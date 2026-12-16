@@ -7,7 +7,8 @@ NTSC NES: title and menus, gameplay, pause, scoring and name entry, attract demo
 celebrations and rocket endings, and their music and effects. Two-player/link
 play is outside scope. Controller two must not change single-player behavior.
 
-The supported source is Tetris (World) (Rev 1), DMG-TRA-1. Extraction must reject
+The supported source is Tetris (World) (Rev 1), DMG-TRA-1, with revision
+byte `$01` at `$014C`. Extraction must reject
 any ROM that does not match the size and SHA-256 in [pack.json](pack.json).
 Operators supply it explicitly; do not bundle ROMs or extracted game assets.
 The Game Boy disassembly is research material, not a build dependency.

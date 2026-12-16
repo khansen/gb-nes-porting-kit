@@ -99,10 +99,13 @@ an event for a rejected draw or for a deterministic attract-demo piece.
 
 `play_update` is read-only. It occurs at entry to each accepted normal gameplay
 update after sampling the controller, including pause and line-clear updates.
-It excludes blanked setup/loading. No registers carry state at this boundary.
-The harness counts entries, not implementation variables or elapsed routine
-cycles. This pilot requires both CPUs to advance one gameplay update per compared
-frame. The marker is a test adapter contract, not a required main-loop design.
+Setup and loading alone produce no event. For example, if the loader samples
+the pad and runs the first normal gameplay update with rendering still off,
+count that update once. Showing its picture on the next frame adds no event
+by itself. No registers carry state at this boundary. The harness counts
+entries at the event address without inspecting game variables, timing the
+routine in CPU cycles or prescribing a main-loop design. The pilot requires
+one gameplay update per compared frame.
 
 ```sh
 make GAME=tetris gameplay-pilot BINDING=build/replay-binding.json \
@@ -115,8 +118,8 @@ after a settled counter change, immediately after locking, and across the
 post-clear spawn. `unpause-lock` releases pause while holding Down over a lock;
 it checks the same-frame background handoff as well as buffered sprites. Three fault controls
 change the semantic piece, drop rotation input or shift the expected presentation
-by one frame. They must fail pixel comparisons; a timeout or launch failure
-does not count as a caught fault. To run just the movement experiment:
+by one frame. They must fail pixel comparisons. [Check the failure evidence](TESTING.md#reading-fault-controls)
+before counting a fault as caught. To run just the movement experiment:
 
 ```sh
 python3 games/tetris/tools/gameplay_pilot.py --binding build/replay-binding.json \

@@ -14,7 +14,7 @@
       "binding": "pc",
       "input": "none",
       "override": "none",
-      "semantics": "Entry to an accepted normal gameplay update after controller sampling, including paused and line-clear updates; excludes scene loading."
+      "semantics": "Entry to an accepted normal gameplay update after controller sampling, including paused and line-clear updates and a first normal update before the first visible gameplay picture. Setup and loading alone are excluded."
     }
   },
   "scenario_api": "none",

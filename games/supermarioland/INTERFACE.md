@@ -40,12 +40,21 @@ Replace the placeholder 57344 with the decimal CPU address of your event.
 }
 ```
 
-[play_update](replay-interface.json) fires once at entry to an accepted
+[`play_update`](replay-interface.json) fires once at entry to an accepted
 level-play update after physical controller sampling and before applying
-the input. Include demo play, shooter play, paused polls, both pause edges
-and the update starting an exit or death. Exclude title, loading, separate
-pipe transitions, death waits, tallies, bonus, intermissions, ending and
-video repeats without a poll. Only the 1-1 cases exercise this binding.
+the input. The phase determines whether a poll counts.
+
+| Situation | Events |
+|---|---|
+| Level play, including demos and shooters | One per accepted update |
+| Start pauses play, two polls with Start released follow, then Start resumes | Four, even if the picture repeats |
+| Play update initiates an exit or death | One for that update |
+| Separate pipe transition or death wait, even if buttons are read | Zero |
+| Title, loading, tally, bonus, intermission, ending or a video repeat without a poll | Zero |
+
+Only the [bounded 1-1 cases](TESTING.md#1-1-observations) exercise this
+binding. Each machine aligns once at its first play entry. There is no
+second alignment after a transition in `sml-replay/0`.
 
 Expose a common dispatch entry or fixed trampoline. The observer counts
 executions. It reads no working state and neither supplies nor replaces
@@ -53,7 +62,9 @@ registers. No symbol file is needed. Use MMC3's fixed $E000–$FFF9 window
 or $C000–$DFFF with PRG mode zero for the entire run. For the latter the
 observer rejects any mode-one selector write, including mirrored writes.
 The PC must belong exclusively to this event. Bus and count checks only
-establish ownership on the observed paths.
+establish ownership on the observed paths. The [footage loader](../../docs/FOOTAGE.md#commands)
+accepts a wider address range. A successful footage setup alone leaves
+the fixed-bank rule unverified.
 
 [Combined acceptance](acceptance.json) derives a hardware binding for the
 same candidate. Use the [commands and report paths](README.md) to run

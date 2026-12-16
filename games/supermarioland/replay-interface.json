@@ -6,7 +6,7 @@
       "binding": "pc",
       "input": "none",
       "override": "none",
-      "semantics": "One accepted level-play entry after physical controller sampling, including demo play, pause polls and the step initiating an exit. Excludes loads, title, transitions, waits, bonus and ending."
+      "semantics": "One accepted level-play entry after physical controller sampling and before applying input. Includes demos, shooters, paused play polls, both pause edges and the update initiating an exit or death. Excludes title, loads, separate transitions, death waits, tallies, bonus, intermissions, ending and repeats without a poll."
     }
   },
   "scenario_api": "none",

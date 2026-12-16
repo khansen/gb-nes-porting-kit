@@ -54,6 +54,11 @@ avoid spending scarce patterns on decoration. Its own tile count is insufficient
 without the complete atlas and palette constraints. A failed packing under one
 encoding is not an impossibility proof or a reason to require raster switching.
 
+Both pilots compose the expected surround from the [bezel template](../../assets/template/bezel.json).
+Changing only the candidate's art can fail a full-frame comparison. If you
+change the template too, identify its hash with the result because that
+changes the expected picture.
+
 Source palette indices carry transparency and priority semantics, not just shades.
 In particular, sprite index zero is transparent before palette lookup; white
 pixels from the alternate sprite palette can remain opaque. See

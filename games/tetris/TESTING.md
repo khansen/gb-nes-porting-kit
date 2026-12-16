@@ -4,11 +4,8 @@
 an independent implementation can expose, its setup method, and candidate
 interface events. It is a test design, not completed acceptance evidence.
 
-The map separates automated observations, source/build checks and manual
-validation. `not-covered` means no public test covers the requirement; it is not
-a delivery commitment. `partial` identifies limited coverage and its omissions.
-`manual` requires separate judgment. See [INTERFACE.md](INTERFACE.md) for the
-interface versions and compatibility policy.
+See the [coverage labels](../../docs/TESTING.md#reading-a-coverage-map)
+and the [interface versions and compatibility policy](INTERFACE.md).
 
 ## Observation rules
 
@@ -43,13 +40,12 @@ linked test exercises the whole requirement. Semantic review remains required.
 
 ## Startup check
 
-The [experimental ROM-only binding](INTERFACE.md) runs the original CPU in
-SameBoy and compares complete rendered NES frames. It is one component of the
-basic public acceptance gate. The startup adapter uses the public
-controller/frame API; gameplay additionally observes CPU instruction entry
-and overrides the accumulator for accepted semantic choices. Neither reads
-or writes game RAM. Reports fingerprint the original ROM, boot ROM, library,
-input artifacts and candidate ROM.
+The [startup pilot](INTERFACE.md#startup-pilot) compares complete rendered
+NES frames with original-CPU output. It fills all 2 KiB of internal RAM
+before the reset code runs on each power start and on Reset from the title.
+It assumes no game-specific RAM layout. Only startup checks video-memory
+writes, OAM DMA and cartridge RAM access. A basic pass leaves video safety
+and Reset during gameplay unverified.
 
 ## Gameplay experiment
 
@@ -59,7 +55,10 @@ replays. Expectations are real original-CPU frames. Setup uses controllers;
 there is no scenario injection. The [interface](INTERFACE.md#gameplay-replay-pilot)
 defines the fixed initial alignment and two CPU events.
 
-The test fails on transient pixel differences, even if a later frame converges.
+The first compared gameplay picture comes six neutral frames after the
+first update. The earlier pictures can include the first visible playfield
+and are unscored. From the anchor the test fails on transient pixel
+differences, even if a later frame converges.
 Gameplay rows remain partial because bounded replays cannot cover every input
 sequence or state.
 
@@ -77,7 +76,9 @@ cases, both PPU cores and deliberate fault controls, and rechecks input
 fingerprints after the suites. Missing, skipped, failed or stale results cannot
 pass. Reports from earlier runs are never reused. Invalid bindings fail before
 emulation; later failures produce a failed aggregate report. There are no
-automatic retries.
+automatic retries. Save the command, working directory and timeout beside
+the aggregate `result.json`. The child reports record emulator commands
+for successful cases. The aggregate omits its own invocation.
 
 `unpause-lock` remains a strict diagnostic outside the basic gate. Run it with:
 
@@ -95,5 +96,19 @@ The registered pause tapes do not cover every publication boundary. Additional
 recordings are needed for source map switches partway through a visible frame
 and repeated pauses within one line-clear animation. Those remain exact-output
 requirements outside this gate's demonstrated coverage; a full-frame map switch
-is not an accepted substitute for a torn source frame. Game-over presentation
-also needs its own recording.
+is not an accepted substitute for a torn source frame. Also check the first
+pause picture with a piece overlapping the lettering. A settled pause
+picture can hide a one-frame priority error. Game-over presentation needs
+its own recording.
+
+## Reading fault controls
+
+For each `movement-T` control on each core, check `fault_controls[].observed`
+in the gameplay `result.json`. Look for a failed initial picture comparison
+or a replay failure with a positive `pixels=` count. The runner also marks
+an event-only failure (`pixels=0`) as `caught`. Such a result leaves the
+pixel check unproven, even if the aggregate passes.
+
+The `pixels=` field counts **frames** with differences. For a completed
+replay, the `RESULT` line in `movement-T/ppu*-fault-*/trace.log` gives
+the number of individual pixels in `wrong_pixels`.

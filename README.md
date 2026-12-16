@@ -10,13 +10,14 @@ interface, scenarios and an empty assembly stub. These files form a **game pack*
 
 ## Games
 
-- [Tetris](games/tetris/README.md)
-- [Super Mario Land](games/supermarioland/README.md) (startup, attract and bounded replay pilots)
+- [Tetris](games/tetris/README.md) checks startup and selected Type-A replays.
+- [Super Mario Land](games/supermarioland/README.md) checks startup, attract
+  mode and the opening of 1-1.
 
-Choose a game above for build instructions and the exact scope of its tests.
-The initial tests provide a starting point, not whole-game certification.
-Implementation architecture remains the operator's choice; experimental test
-interfaces may change.
+Each pack combines small tests (pilots) into a versioned basic acceptance
+gate. A pass covers the named cases and observations. Both packs have
+experimental interfaces, so a later version may require a new candidate
+binding. Choose a game above for setup, coverage and limitations.
 
 ## Shared documentation
 

@@ -76,5 +76,7 @@ version, pair hashes, track, channel and time of the first audible difference.
 An isolated request cannot establish the in-game trigger, competition for
 channels, tempo during loads or the console mix. Check a suspected fault in
 gameplay and inspect timed register writes before attributing it to the port.
+For a tempo change, compare crossing the threshold during play with entering
+the scene already past it. Record the request, first write and audible change.
 Noise generation and player emulation can change the sound. See
 [limits of a pass](TESTING.md#what-a-pass-establishes).

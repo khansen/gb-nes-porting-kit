@@ -1,7 +1,8 @@
 # Replaceable geometric bezel
 
 `assets/template/bezel.json` describes rectangles surrounding the LCD viewport.
-Validate a replacement against the selected game's display contract and tile budget.
+The generator supports one viewport and up to 74 patterns. Check the
+selected pack's display requirements before using it.
 
 | JSON field | Contract |
 | --- | --- |
@@ -14,8 +15,9 @@ Validate a replacement against the selected game's display contract and tile bud
 
 Later rectangles overwrite earlier ones outside the LCD. `make bezel` writes
 raw planar CHR and a sparse addressed packet fragment. `make verify-bezel`
-regenerates both in memory and rejects stale files. Inspect a rendering and
-revalidate the whole implementation after replacing the bezel.
+regenerates both in memory and rejects stale files. A palette edit can
+change the displayed pixels while leaving both files identical. Inspect a
+rendering and revalidate the whole implementation after replacing the bezel.
 
 The fragment starts with each packet's big-endian PPU destination followed by
 flags/count: low six bits are the nonzero count, bit 6 repeats one payload byte,

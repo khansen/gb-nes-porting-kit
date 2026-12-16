@@ -2,7 +2,8 @@
 
 ## Hardware and scope
 
-Use the original DMG image identified by size and SHA-256 in [pack.json](pack.json).
+Use Super Mario Land (World) (Rev 1), revision byte `$01` at `$014C`.
+Verify the entire DMG image by size and SHA-256 using [pack.json](pack.json).
 The candidate must target an NTSC NES with MMC3, 256 KiB PRG-ROM, 64 KiB
 CHR-ROM, no CHR-RAM, no cartridge RAM and no battery. Use a NES 2.0 header.
 B01 identifies the source and target. H01 covers starts and hardware guards.
@@ -71,12 +72,15 @@ over open sky and be hidden by opaque scenery as on the original.
 
 ## P01–P02 · Bounded play
 
-Start 1-1 with ordinary controller input. Match the declared movement,
-jump, landing and status checkpoints (P01). Start must toggle pause once
-per fresh press. Keep the player and timer stopped while paused, show PAUSE
-near the lower right of the wide field, remove it on resume and restore
-movement (P02). Preserve repeated video samples and compare update counts
-separately from pictures.
+Start 1-1 with ordinary controller input. Match the original's movement,
+jump arc, landing and status display during the opening (P01).
+
+Start must toggle pause once per fresh press. Keep the player and timer
+stopped while paused, show PAUSE near the lower right of the wide field,
+remove it on resume and restore movement (P02).
+
+The [opening replay cadence](TESTING.md#1-1-observations) sets no rule
+for reproducing slowdown elsewhere in the game.
 
 ## Additional coverage
 

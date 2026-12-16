@@ -1,4 +1,78 @@
-# First playable checks
+# Porting constraints and design choices
+
+The [requirements](REQUIREMENTS.md) define the result and the
+[target](pack.json) fixes the cartridge. The choices below are ways to
+meet those constraints. Record consequential decisions in a short
+[ADR](../../docs/DOCUMENTATION.md#architecture-decision-records).
+
+## Keep the status bar still
+
+The centered status bar occupies lines 48–63. The field below it scrolls
+across all 256 pixels on lines 64–191. With both drawn as backgrounds,
+plan a mid-frame change of scroll. An MMC3 scanline interrupt frees the
+CPU until the split but needs reliable interrupt timing. Polling for a
+sprite-zero hit costs CPU time and a sprite, and needs a fallback if the
+hit never arrives. A horizontally uniform lower border can look stationary
+without a second split. Check both seams while the field moves, including
+on busy frames and after pause or Reset. Test Reset while scrolling on
+hardware too. An emulator may reset the mapper differently.
+
+## Separate the camera from the rules of play
+
+The wider picture adds 96 pixels, or twelve tile columns. The opening
+[comparison](TESTING.md#1-1-observations) aligns the field at X 0 and the
+status bar at X 48. The pack leaves the later camera path open. Following
+the original scroll exposes more terrain ahead. Delaying the camera keeps
+the player nearer the center but can show ground they cannot return to.
+Draw the visible and reachable regions at the first scroll, the final stop
+and a checkpoint restart.
+
+| Decision | Tradeoff | Check with the controller |
+|---|---|---|
+| Enemy arrival | Original activation can cause visible pop-in. Earlier activation can change attacks. A preview costs drawing time and can suggest contact too early. | Approach slowly and at speed. Compare first sight, first attack and first possible hit. |
+| Trailing objects | Original removal can erase a visible lift. Keeping it active can delay the next spawn. A decorative copy may appear safe to land on. | Turn back, try to land on the lift and watch the next spawn. |
+| Shots | Original range can end a shot in open space. Extending it can add hits or delay the next shot. | Fire repeatedly towards both edges. Check the last hit and earliest refire. |
+| Steering limits | Preserving the original range can leave an invisible wall. A visual cue may suggest it blocks shots. A wider arena changes evasion. | Hold each direction as scrolling stops in the submarine and plane. Check who can cross the limit. |
+
+Once the views diverge, a fixed crop can show different terrain on the
+same update. For a local comparison, identify a unique landmark in advance
+and measure its position in each view independently. Compare the common
+field separately from the stationary status bar and inspect both exposed
+edges. If the landmark is absent or ambiguous, report the gap.
+
+## Choose how to store terrain for collision checks
+
+The original can read live tiles from video memory during horizontal
+blanking. On the NES, reading the scrolling map through the PPU while
+rendering can disturb the display. Give collision checks a CPU-readable
+view of the current terrain. Track collected coins and changed blocks by
+location even when several locations share the same map data. Scrolling
+needs successive columns. Pipe exits and restarts can need a distant tile
+immediately.
+
+| Level representation | Benefit | Cost |
+|---|---|---|
+| Store shared blocks uncompressed in ROM | Simple lookups and predictable CPU cost | Each distinct 20×16 block costs 320 bytes at one byte per tile, leaving less of the 256 KiB PRG-ROM for code and other data. |
+| Keep column run-length encoding like the original | Compact sequential reads with little scratch RAM | Seeking and decoding take variable time. A column index uses extra ROM. |
+| Cache decoded columns | Repeated collision probes are cheap | A 32×16 window at one byte per tile costs 512 bytes of RAM. A shorter cache needs more refills. |
+
+Count the decoder and index in the ROM budget. Measure working RAM and
+the cost of the busiest scrolling update. Collect a coin in one copy of a
+shared block and check the other. Repeat after a pipe trip or reload to
+test which changes persist.
+
+## Decide which clocks matter
+
+In the submarine stage, check whether forced scrolling and propeller
+animation read the same frame counter. If they do, check whether a
+VBlank between reads can give them different values in one update.
+Try the same steering input in a quiet section, in a crowd and after a pause.
+Compare scroll, contact and survival as well as animation. Check bonus
+awards with the actual input timing. A run starting with a matched award
+only tests what happens after selection. Use the [timing goals](../../docs/TESTING.md#timing-goals)
+to describe any differences beyond the bounded opening.
+
+## First playable checks
 
 1. **Cartridge and reset.** Check the [target](pack.json) and vectors.
    The empty stub exercises packaging. Initialize the hardware on power and
@@ -6,15 +80,18 @@
    with [startup-pilot](README.md).
 2. **Frame the title.** Compare the full title including both horizon
    extensions and both bezels. Keep all 160×144 source pixels in the
-   [specified rectangle](REQUIREMENTS.md#picture).
+   [specified rectangle](REQUIREMENTS.md#picture). The [shared bezel
+   generator](../../docs/BEZEL.md) uses a different viewport.
 3. **Separate field and status display.** Start the field at X 0 and the
    HUD at X 48. Verify a stationary screen before advancing the camera.
    Check objects with background priority against both open sky and
-   scenery. Reversing the pattern bitplanes can change which pixels
+   scenery. Inverting both pattern bitplanes can change which pixels
    count as transparent even when the palette looks correct.
 4. **Separate input sources.** Let the demonstration supply movement.
    Keep physical Start available to interrupt it and use a fresh edge for
    the subsequent game. Run the attract pilot without a CPU binding.
+   Separately, compare tapping A+B+Select+Start at the title with holding
+   it into play. Check the screen and first accepted input after release.
 5. **Declare the [play event](INTERFACE.md#replay-binding).** Start with
    a fixed entry common to play and pause. Check the count around a pause
    before diagnosing a movement difference. Compare effects on the next

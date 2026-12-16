@@ -46,10 +46,10 @@
       "id": "A01",
       "category": "behavior",
       "requirement": "Rotate three demos, wrap and allow a real Start",
-      "observation": "Title dwell, ordered identity and terrain crops, return and response to jump",
+      "observation": "Title dwell, ordered labels and terrain crops, return and a changed patch after A. The change does not establish a player-controlled jump.",
       "setup": "attract-cycle and attract-start from power",
       "interface_needs": [],
-      "status": "covered",
+      "status": "partial",
       "public_checks": [
         "games/supermarioland/tests/replay.lua",
         "games/supermarioland/tests/test_replay.py"
@@ -73,13 +73,13 @@
     {
       "id": "P01",
       "category": "behavior",
-      "requirement": "Show movement, jump and landing at the specified samples",
-      "observation": "Entry count, player and terrain crop, centered HUD",
+      "requirement": "Match movement, jump arc, landing and status display at the start of 1-1",
+      "observation": "Play events are counted throughout. Player, terrain and HUD pixels are compared at 7 of 77 samples. The other pictures remain unverified.",
       "setup": "opening-jump from power",
       "interface_needs": [
         "logical_update"
       ],
-      "status": "covered",
+      "status": "partial",
       "public_checks": [
         "games/supermarioland/tests/replay.lua",
         "games/supermarioland/tests/test_replay.py"
@@ -89,12 +89,12 @@
       "id": "P02",
       "category": "behavior",
       "requirement": "Pause and resume once per press",
-      "observation": "Paused polls, timer, player, PAUSE word and jump after release",
+      "observation": "Play event counts, timer, player, PAUSE word and jump after release at selected samples. Exact pause and resume edges remain unverified.",
       "setup": "pause-resume from power",
       "interface_needs": [
         "logical_update"
       ],
-      "status": "covered",
+      "status": "partial",
       "public_checks": [
         "games/supermarioland/tests/replay.lua",
         "games/supermarioland/tests/test_replay.py"

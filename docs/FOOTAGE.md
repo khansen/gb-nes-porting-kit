@@ -59,7 +59,8 @@ anything.
     names the ROM, its SHA-256 and the CPU address of each event in
     `footage.json`. A pack without events accepts a binding without them, such
     as the kit's ROM-only `hardware/0` binding. Event addresses must mark code
-    that is not bank-switched.
+    that is not bank-switched. The footage loader checks PRG range and
+    uniqueness. Verify bank ownership separately using the pack's interface.
 - `nes` needs only FCEUX and the binding; `gb` needs only SameBoy and `GB_ROM`.
 - The steps after capture need no emulator.
 
@@ -307,7 +308,9 @@ frames.
   2496×936 including the 12-row caption band before scaling.
 - There are two versions, each with one machine's unaltered audio and timing
   (`_nes-audio`, `_gb-audio`).
-- Frames are paired by number. If the other clip is shorter, its last frame holds.
+- Frames are paired by number. The machine supplying audio sets the frame
+  count. The other clip holds its last frame if shorter or loses its tail
+  if longer. See `pairing` for each version in `side-by-side.json`.
 - The lossless master must preserve every displayed source pixel, including
   side extensions, and the selected WAV samples. Checks also cover padding,
   captions and uniform scale blocks. MP4 checks concern timing, frame

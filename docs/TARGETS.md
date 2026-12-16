@@ -71,6 +71,10 @@ The check does not show that a ROM starts from every MMC1 power-on state. NMI
 and IRQ handlers may sit in switchable banks; the candidate must map them
 before enabling those interrupts.
 
+If the mapper uses separate register selection and data writes, decide
+whether interrupt handlers may change the selection between writes.
+Test interruption at each step and check the bank mapped when execution resumes.
+
 The shared [hardware guards](../core/tests/hardware_guards.lua) take the
 target's `cartridge_ram_bytes`. With `0`, any CPU access to $6000–$7FFF fails,
 even if the emulator maps RAM there. With `8192`, the range is allowed. A

@@ -21,15 +21,37 @@ of repeating it. Put today's behavior first and keep development history out.
 | Curiosities | Start with what a player sees. Give the trigger, mechanism, revision and evidence limit. Separate reports still awaiting reproduction. |
 | Listening | Driver setup, track assignments, timing and outputs. Link to the shared [listening procedure](LISTENING.md). |
 
-Record which original revision sets the rules. For each glitch, distinguish
-a reproducible rule from a hardware effect and note the decision and its
-test. Where the original hangs, describe the safe behavior chosen instead.
+## Glitch policy
+
+Pin the original revision and reproduce each trigger. Decide which logic
+quirks to preserve or fix, how to recover from hangs and crashes, and how
+to handle hardware effects and slowdown. Record the reason and test. If a
+build flag changes behavior, report each build against the pack separately.
+
+## Architecture decision records
+
+Write a short architecture decision record (ADR) when a choice affects play,
+consumes a scarce resource or would be expensive to reverse. Aim for one
+page per decision in the private tree.
+
+| Field | Question to answer |
+|---|---|
+| Decision, date and status | What was proposed, accepted or superseded? |
+| Context | Which original behavior, requirement or measured limit matters? |
+| Alternatives | What does each option cost in player experience, space or time? |
+| Consequences | What does the choice preserve, change or leave unresolved? |
+| Evidence and review | Which checks support it? What would justify revisiting it? |
+
+Link to the current system description for implementation details. If the
+choice changes, link the old and new records in both directions.
 
 ## Keep it accurate
 
-- Read changing figures such as free bytes from the build report. Link to
-  the report field and the command that produces it. Check stable constants
-  and example bytes against the built image.
+- Link to the build report and the command that produces it. Check space
+  in each fixed and switchable bank after tables, alignment and vectors.
+  For RAM, report the largest contiguous span with stack space reserved
+  alongside total free bytes. Check stable constants and example bytes
+  against the built image.
 - Use tables for lookups. Check links, commands and symbols. Put short
   `Format:` and `Used by:` comments at nontrivial data definitions or in
   their generators. Leave the full grammar on the format page. Follow the

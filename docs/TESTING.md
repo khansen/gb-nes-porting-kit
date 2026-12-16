@@ -75,11 +75,8 @@ expected observations                           actual observations   hardware
   Whether its own random choices are suitably distributed needs separate,
   unforced runs; feeding one generator to both machines is not an independent
   distribution check.
-- Native frame-index agreement, elapsed time, hardware-register behavior and
-  recorded audio are different observations. The consoles' frame rates differ,
-  so matching frame numbers do not mean equal elapsed time. Correct register
-  writes do not show the sound produced, and a matching picture says nothing
-  about audio. Audio conformance is not generally implemented.
+- Read frame counts against the [timing goal](#timing-goals). Matching
+  pictures say nothing about audio. Check the pack for audio coverage.
 - Initial alignment and allowed loading differences are explicit contracts,
   declared with their bounds before the run. They are not permission to search
   for a matching frame after a failure.
@@ -100,13 +97,57 @@ expected observations                           actual observations   hardware
   tests under `games/<game>/reference/` supplement the public gate but do not
   replace it; see the [workflow](WORKFLOW.md).
 
-To extend coverage, apply the same method: take expectations from the original,
-fix the scenario, declare the comparison contract and its allowances, add
-relevant guards and fault controls, and state the new check's coverage and
-omissions in the pack.
-
 Each [game](../README.md#games) documents its acceptance command, input binding,
 coverage and evidence format. Follow that contract before interpreting a pass.
+
+### Reading a coverage map
+
+Use `covered` only when public checks exercise the full stated requirement
+and a deliberate fault tests each comparison. Use `partial` when a part
+remains unverified and name the gap in `observation`. `not-covered` means
+there is no public check. `manual` needs separate judgment. To compare
+packs, read the setups and observations. Row counts depend on how each
+pack divides its requirements.
+
+### Oracles and observations
+
+An oracle supplies the expected result. State, pixels and sound are ways
+to observe a result. Use the original for game behavior and the pack's
+rules for deliberate adaptations. Pair a decision with its consequence
+on the same input wherever possible.
+
+| Observation | What to check | What can still go wrong |
+|---|---|---|
+| Game state in a private test | Position, contact, timer or score after an update | A solid object can be invisible. |
+| Controller input and declared events | Button edges, accepted choices and update counts | A supplied button may go unread. A counted update may do the wrong thing. |
+| Displayed pixels | Visibility, overlap and the first changed picture | A queued press or timer can differ behind the same picture. |
+| Hardware activity | Video writes and DMA against hardware deadlines | A safe transfer can draw the wrong picture. |
+| Audio registers and recorded sound | Trigger, audible onset, pitch and release | A correct request can sound wrong. Listen for balance and timbre. |
+
+Combine observations where a failure could pass one check. For example,
+pair a private collision check with a pixel comparison showing the object
+at contact. Public checks use the published interface and hardware
+observations. If a decision is hidden, try a follow-up action that reveals it.
+
+### Timing goals
+
+The CPUs take different amounts of time to do the same work. A timer can
+tick between two reads in one update, or a write can miss the row being
+drawn. The displays also refresh at different rates. Decide which outcomes
+matter for each scene before choosing whether to reproduce slowdown.
+
+| Match | Useful for | Tradeoff |
+|---|---|---|
+| Completed updates | Movement, collisions and score | Skipping a stall can shorten the time available to press a button. |
+| Displayed frames, including repeats | Input latency and animation | Equal frame counts can take different amounts of real time. |
+| Elapsed time | Countdowns, music and scrolling speed | Rate corrections can introduce uneven motion. |
+| Intra-frame timing | A scanline split or a decision across a timer tick | Reproducing the order can use CPU time and constrain interrupt handling. |
+
+State the anchor, unit and tolerance before the run. Try the same action
+just before and after the boundary in both quiet and busy scenes. Keep
+the input timeline and repeated pictures when comparing completed updates.
+The port can use a different instruction schedule while meeting the required
+outcomes and NES hardware deadlines.
 
 ### Choosing the cases
 
@@ -121,13 +162,38 @@ pixels after conversion.
 Find the highest reachable jump or busiest frame from the rules and
 inputs. Check both sides of each boundary, including wraparound. Test
 each persistent mode at victory, timeout, death and return to title.
-For any impossible combination, record the rule that excludes it.
+For any impossible combination, record the rule that excludes it. Label
+synthetic stress cases separately from states reached through play.
 
 When fitting to observations, reserve untouched inputs first. Record hashes
 for the inputs and freeze the candidate and comparison before opening them.
 Keep raw failures. A case used to tune a fix becomes a regression test and
 needs a new independent holdout. Change one known observation at a time
-to prove that a control fails for the intended reason.
+to prove that a control fails for the intended reason. Test valid variants
+at both ends of an allowed range as well as cases just outside it.
+
+Check what sorting, filtering or collapsing repeats could hide. Preserve
+order and duration where they matter. Declare the last input, any neutral
+tail and the success condition. Running out of input does not establish
+completion. Keep the first mismatch even if the endpoint agrees.
+
+### Reviewing a pack
+
+Record evidence or an open item for each question before describing an
+interface as stable.
+
+- [ ] Does the setup check reach the expected behavioral failure on the stub?
+- [ ] Which hardware guards run during startup, play and Reset from play?
+- [ ] Which comparisons catch faults in emulation? Which rely on altered recordings?
+- [ ] Do valid alternatives pass at both ends of every allowed range?
+- [ ] Can another operator reproduce the run from its invocation, inputs and tool versions?
+- [ ] Do [coverage labels](#reading-a-coverage-map) reflect omissions? Are strict diagnostics reported alongside the gate?
+- [ ] Can a new implementer reach startup and one playable route using only the public kit and their own original ROM?
+
+For the last check, record any step that needed private knowledge or ruled
+out a valid design. Before expanding a gate, measure the cost of generating
+expectations and running each case. If a change allows new alignment points,
+review the replay interface version as well as the gate version.
 
 ### Hardware playtest
 
@@ -138,13 +204,14 @@ crowded sprite lines and audio balance along with any steps left untried.
 
 ## Before calling a port complete
 
-- [ ] Inventory [outputs and gaps](#choosing-the-cases) for state, pixels and audio against the original.
+- [ ] Inventory [outputs and gaps](#oracles-and-observations) for state, pixels and audio against the original.
 - [ ] Exercise [reachable maxima](#choosing-the-cases), including the last valid value and its neighbors.
 - [ ] Take game-wide modes through [every reachable ending](#choosing-the-cases).
 - [ ] [Seal holdouts before fitting](#choosing-the-cases) and prove each new comparison catches a deliberate fault.
 - [ ] Play the identified build on a [physical console](#hardware-playtest).
+- [ ] Record the result on an independent emulator for the same build, or mark it open.
 - [ ] Compare both drivers with a [listening pair](LISTENING.md).
-- [ ] Write a [revision-specific glitch policy](DOCUMENTATION.md#reading-map). Preserve logic quirks, exclude crashes and decide how to handle sound-hardware effects and slowdown.
+- [ ] Check the [glitch policy](DOCUMENTATION.md#glitch-policy) against the selected revision.
 - [ ] Check [behind-background sprite pixels](#choosing-the-cases), especially with inverted bitplanes.
 - [ ] Inspect both [edges of any wider view](FOOTAGE.md#wide-views) for pop-in, early removal and invisible limits.
 
@@ -155,7 +222,7 @@ with separate groups for:
 
 - Build/host tools: the running Python, Make, Git and XORcyst's `xasm`. Git is
   needed by the host tests even when the source was downloaded as an archive.
-- Acceptance inputs: FCEUX, a loadable SameBoy library with the required exports,
+- Acceptance inputs: FCEUX, a loadable SameBoy library with the shared exports,
   a DMG boot ROM and, when a game is selected, the original ROM's size and hash.
 - Comparison footage: NumPy, `ffmpeg`, `ffprobe` and `zstd`; see
   [comparison footage](FOOTAGE.md).
@@ -167,12 +234,14 @@ Supply `GAME=<name>` to check the selected pack's original ROM.
   required.
 - With `DOCTOR_SCOPE=footage`, the footage tools are required as well.
 - Otherwise, missing acceptance, footage and source-build dependencies are
-  reported without failing the build-tool check. `XASM`, `FCEUX_BIN`, `SAMEBOY_LIB`, `SAMEBOY_BOOT`
-and `GB_ROM` select custom executables and inputs.
+  reported without failing the build-tool check.
 
-Doctor does not install anything or launch emulators. Executable presence and C
-exports do not prove Lua support, ABI compatibility, callback behavior or game
-correctness; run the selected pack's setup and acceptance checks afterward.
+`XASM`, `FCEUX_BIN`, `SAMEBOY_LIB`, `SAMEBOY_BOOT` and `GB_ROM` select custom
+executables and inputs. Check the selected game's README for additional
+callbacks. Doctor does not install anything or launch emulators.
+Executable presence and C exports do not prove Lua support, ABI compatibility,
+callback behavior or game correctness. Run the selected pack's setup and
+acceptance checks afterward.
 The commands assume a POSIX shell and its basic file utilities.
 
 ## Shared hardware observations
