@@ -27,10 +27,22 @@ the player nearer the center but can show ground they cannot return to.
 Draw the visible and reachable regions at the first scroll, the final stop
 and a checkpoint restart.
 
+In 1-2 on the Game Boy, enemies, moving lifts and Bunbun's arrows share
+nine object slots. An arrow needs a free slot. If the game updates that
+slot after Bunbun's, the arrow can move on the same update that fired it.
+Otherwise it waits until the next update.
+
+The pack leaves slot count and allocation rules open. For a close match,
+preserve which free slot each object takes, when it releases the slot and
+the order in which objects update. Keeping a lift in its slot until it
+leaves the NES screen can prevent an arrow from appearing if the other
+slots are full. Tracking the lift separately after releasing its slot
+avoids that competition but changes where Mario can land.
+
 | Decision | Tradeoff | Check with the controller |
 |---|---|---|
 | Enemy arrival | Original activation can cause visible pop-in. Earlier activation can change attacks. A preview costs drawing time and can suggest contact too early. | Approach slowly and at speed. Compare first sight, first attack and first possible hit. |
-| Trailing objects | Original removal can erase a visible lift. Keeping it active can delay the next spawn. A decorative copy may appear safe to land on. | Turn back, try to land on the lift and watch the next spawn. |
+| Trailing objects | A lift can vanish in view at the original cutoff. If only its picture remains, Mario can fall through it. | At the three lifts in 1-2, turn back and try to land on the leftmost lift. On a second run, keep moving and compare the next Bunbun's first arrow with the original. |
 | Shots | Original range can end a shot in open space. Extending it can add hits or delay the next shot. | Fire repeatedly towards both edges. Check the last hit and earliest refire. |
 | Steering limits | Preserving the original range can leave an invisible wall. A visual cue may suggest it blocks shots. A wider arena changes evasion. | Hold each direction as scrolling stops in the submarine and plane. Check who can cross the limit. |
 
