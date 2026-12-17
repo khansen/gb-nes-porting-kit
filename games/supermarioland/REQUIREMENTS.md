@@ -97,8 +97,9 @@ any controlled comparisons.
 On the [Rev 1 original](pack.json) the title cursor starts as a mushroom.
 Clear the game, wait for THE END to settle and press a button. Mario's
 head replaces the mushroom. START now begins the **second quest** (expert
-mode). The same twelve levels have extra enemies and obstacles. In 1-1 a
-second Chibibo follows shortly after the first, just beyond the first pipe.
+mode). The same twelve levels have extra enemies and obstacles. In 1-1,
+a second Chibibo appears shortly after the first. It paces just beyond
+the first pipe ahead of Mario and turns back when it reaches that pipe.
 
 Clear the game again without resetting. **Level select** appears beside
 START at 1-1. Each fresh A press advances one level, with no repeat on
@@ -106,12 +107,22 @@ hold. The order runs 1-1, 1-2, 1-3, 2-1 and so on through 4-3, then wraps
 to 1-1. Press Start to play the displayed level in expert mode. A third
 clear keeps both unlocks and returns the selection to 1-1.
 
+At Game Over, each full 100,000 points adds one continue credit, up to
+nine in total. CONTINUE spends one credit and restarts the lost level
+from the beginning. START and CONTINUE both reset the score. Choosing
+START or clearing the game discards unused credits.
+
 | Event | Effect on progress |
 |---|---|
-| Game Over after one clear | With a credit, the cursor defaults to CONTINUE, which resumes the lost level. START begins at 1-1 and discards unused credits. Both keep expert mode. |
-| Game Over with level select | The selector shows the lost level. CONTINUE is hidden. With a credit, Select still moves the cursor to the blank row. Start there resumes the lost level even if A changed the displayed choice. |
-| Demonstration | Demos use normal difficulty. Finishing one or interrupting it with Start restores the unlocks. The selector, if available, now shows the demo's level. |
-| Soft reset or power cycle | A+B+Select+Start during play clears both unlocks, as does power cycling. A tap at the title can start a game. Holding the chord into play resets it. |
+| Game Over after one clear | With a credit, the cursor defaults to CONTINUE. START begins at 1-1. Both keep expert mode. |
+| Game Over with level select | The selector shows the lost level. CONTINUE is hidden. With a credit, press Select to move to the blank row. Pressing Start there restarts the lost level even if A changed the displayed choice. |
+| Demonstration | Demos use normal difficulty and preserve unlocks, credits and the continue destination. On return, level select, if unlocked, shows the demo's level. |
+| Reset chord or power cycle | A+B+Select+Start during play or pause clears both unlocks, as does power cycling. |
+
+At the title, the game treats a one-frame press of the chord as Start.
+If all four buttons are still down on the next update, the new game
+immediately resets to the mushroom title and both unlocks are lost.
+During a demo, Start ends the demo and the chord does not reset the game.
 
 E02 remains `not-covered` in the [coverage map](requirements.json).
 The [manual checks](TESTING.md#manual-quest-checks) are outside acceptance.

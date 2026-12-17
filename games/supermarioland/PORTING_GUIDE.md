@@ -89,9 +89,16 @@ can require a distant tile immediately.
 One option is to keep immutable tiles and item placements in PRG-ROM
 and store one changed bit per map cell in RAM. If the bit is clear,
 use the original tile. If set, derive the replacement from the tile and
-its item data. A collected coin or broken ordinary brick leaves space.
-A spent question block stays solid. A brick that held an item can also
-leave a used block.
+its item data. A collected coin or a brick broken by Super Mario leaves
+empty space. A spent question block, item brick or revealed hidden block
+leaves a solid used block.
+
+Small Mario only bumps an ordinary brick. Leave its bit clear and track
+the bounce separately. While a block bounces, the original treats its
+cell as empty and ignores further block hits. A hit can also collect a
+coin directly above the block, changing a second cell. Account for
+projectiles too. Superballs can collect coins in platform levels and
+shots can break bricks in shooter levels.
 
 A 64-column by 16-row window contains 1,024 cells. A byte per cell costs
 1,024 bytes. A bit per cell costs **128 bytes**, two per column. In a
@@ -105,11 +112,13 @@ list of changed positions may use less RAM for rare changes but needs a
 search and an overflow policy. For more than two states, use extra bits,
 a separate counter or explicit tile values in a decoded cache.
 
-Check which changes survive backtracking, pipe trips and checkpoint
-restarts on the original. Save any persistent changes by level, room and
-position before reusing their slots. Restore them on reload. Use the same
-resolved tile for collision and drawing, allowing for the delay until the
-next PPU update.
+Keep changes while the player can revisit a cell in the same loaded
+area. If backtracking can reach an evicted column, retain its changes
+elsewhere or enlarge the window. On a pipe exit or checkpoint restart,
+the original rebuilds terrain from the map. Clear changes for the
+reloaded area, even where the wider camera kept a tile in view. Use the
+same resolved tile for collision and drawing, allowing for the delay
+until the next PPU update.
 
 Budget ROM for the decoder and index. Measure working RAM and the busiest
 scrolling update. [Test changes during play](TESTING.md#manual-terrain-checks).

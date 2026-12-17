@@ -99,9 +99,10 @@ Compare [E02](REQUIREMENTS.md#e02--second-quest-and-level-select) on
 the original and candidate. Clear the game twice from power in one
 session. Save a state at each title before a demo starts to repeat trials.
 
-1. Compare 1-1 before and after the first clear. Record the cursor, jump
-   over the first Chibibo and check both sides of the first pipe. Compare
-   when each enemy appears and when it can hit Mario.
+1. Compare 1-1 before and after the first clear. Record the cursor and
+   jump over the first Chibibo. Stop just left of the first pipe ahead
+   of Mario. Watch the far side for the extra Chibibo and its turn.
+   Compare when each enemy appears and when it can hit Mario.
 2. After two clears, hold A, release it and tap through a complete cycle.
    Check 1-3 to 2-1 and 4-3 to 1-1. Start a platform level and a shooter
    such as 2-3 separately. Verify the scene and controls as well as the label.
@@ -109,12 +110,15 @@ session. Save a state at each title before a demo starts to repeat trials.
    next with Start. Check the cursor and selection on both returns.
    Release Start and press it again to check which game begins.
 4. After each clear, score at least 100,000 points and lose the last life
-   past 1-1. Save the returning title. With level select, advance the
-   choice with A. Compare Start on each row, using Select to switch.
-   Record the actual level and difficulty.
-5. Compare tapping A+B+Select+Start at the title, holding it into play
-   and pressing it during play. Release all buttons between trials.
-   Check the cursor, response to A and opening enemies against a fresh boot.
+   past a checkpoint in a later level. On the title, change the displayed
+   level with A if available, then save. From that save, press Start on
+   each row in separate trials, using Select to switch.
+   Check the level, starting position, difficulty, score and credits.
+5. From the two-clear title, use frame advance to press A+B+Select+Start
+   for one frame, then release. Restore the title and hold for two frames.
+   Compare entry into play with the return to the mushroom title. Also
+   try the chord in play, while paused and during a demo. Check the cursor
+   and response to A against a fresh power-up.
 
 ## Manual terrain checks
 
@@ -127,12 +131,17 @@ at the same landmarks on the original and candidate.
 - **Slot reuse.** The rightmost coin in the middle row of the next
   three-by-three group is 64 tile columns from that first coin, at the
   same height. In the example window they share a bit. Check that the
-  later coin appears and pays out once.
-- **Reloads.** Compare a changed block before and after a pipe trip.
-  Repeat across a checkpoint restart. Record what the original retains.
-- **Contact.** Break a brick and pass through the gap. Hit a question
-  block twice and land on it. Compare the first changed picture, solidity
-  and reward count. Repeat while scrolling to catch a late redraw.
+  later coin appears and pays out once. For other window sizes, find
+  two pickups on the same row one window width apart.
+- **Reloads.** In 1-1, hit the question block just right of the first
+  pipe Mario can enter. Jump back onto the pipe, press Down and exit
+  the underground room. Hit the restored block for another coin.
+  Separately, hit the opening question block and lose a life before
+  the first checkpoint. Check that the block returns on restart.
+- **Contact.** Bump an ordinary brick as small Mario. As Super Mario,
+  break a brick and pass through the gap. Hit a block with a coin on
+  top. Compare the bounce, solidity and reward count while scrolling.
+  Check that a spent question block still supports Mario.
 
 ## Footage
 
