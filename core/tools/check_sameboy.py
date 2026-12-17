@@ -13,12 +13,15 @@ REQUIRED = ('alloc', 'init', 'dealloc', 'load_rom', 'load_boot_rom',
 FOOTAGE = ('set_sample_rate', 'apu_set_sample_callback', 'debugger_set_disabled')
 
 
-def check(library, footage=False):
+def check(library, footage=False, *, execution=False):
     try:
         loaded = ctypes.CDLL(str(Path(library).resolve()))
     except OSError as error:
         raise ValueError('Cannot load SameBoy library; see docs/TESTING.md: '+str(error)) from error
-    missing = ['GB_'+name for name in REQUIRED+(FOOTAGE if footage else ()) if not hasattr(loaded, 'GB_'+name)]
+    required = REQUIRED + (FOOTAGE if footage else ())
+    if execution:
+        required += ('set_execution_callback',)
+    missing = ['GB_'+name for name in required if not hasattr(loaded, 'GB_'+name)]
     if missing:
         raise ValueError('SameBoy library is missing exports: '+', '.join(missing)+
                          '. On macOS relink libsameboy.a with -Wl,-all_load; see docs/TESTING.md.')
@@ -29,9 +32,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--library')
     parser.add_argument('--footage', action='store_true', help='also require the footage audio-tap exports')
+    parser.add_argument('--execution', action='store_true', help='require CPU execution callbacks for replay')
     args = parser.parse_args()
     try:
-        check(library_path(args.library), args.footage)
+        check(library_path(args.library), args.footage, execution=args.execution)
     except ValueError as error:
         parser.exit(1, str(error)+'\n')
     print('SameBoy capture and CPU-observation exports are available'+

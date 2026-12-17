@@ -83,8 +83,9 @@ The installed hooks block **all pushes** of `implementation` and `private/*`,
 including pushes to a private backup repository. This kit provides no backup
 push exception; keep a local or filesystem backup of private work. For isolated
 work, use a `private/*` branch and worktree, then integrate it into
-`implementation` locally. Rebase private work onto public updates; never merge
-it into a public branch.
+`implementation` locally. Merge incoming updates from `main` into the private
+branch to preserve commit IDs used by reviews and evidence. Never merge
+private work into a public branch.
 
 Select a game explicitly with `make GAME=<name>`; there is no default game.
 `make check` and `make install-hooks` need no selection.

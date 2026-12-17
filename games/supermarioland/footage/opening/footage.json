@@ -1,8 +1,9 @@
 {
   "schema": 1,
+  "requires_execution_callback": true,
   "interface": "sml-replay/0",
   "gb_driver": "sml_observer:Original",
-  "events": {"play_update": {"nes":"count"}},
+  "events": {"play_update": {"nes":"count","min_pc":49152}},
   "compare": {"play_update":"all"},
   "gameplay_start": {"event":"play_update","occurrence":1,"plus":0},
   "nes_colors": [57,39,28,15],

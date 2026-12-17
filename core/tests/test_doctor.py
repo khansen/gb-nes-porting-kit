@@ -5,11 +5,13 @@ import io
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
+import check_sameboy
 import doctor
 
 
@@ -37,6 +39,31 @@ class DoctorTests(unittest.TestCase):
             checks[2].status = 'OK'
             checks[1].status = 'MISSING'
             self.assertEqual(doctor.report(checks, 'footage'), 1)
+
+    def test_execution_export_is_opt_in(self):
+        api = SimpleNamespace(**{'GB_'+name: object() for name in check_sameboy.REQUIRED})
+        with patch('check_sameboy.ctypes.CDLL', return_value=api):
+            check_sameboy.check('test-library')
+            with self.assertRaisesRegex(ValueError, 'GB_set_execution_callback'):
+                check_sameboy.check('test-library', execution=True)
+            api.GB_set_execution_callback = object()
+            check_sameboy.check('test-library', execution=True)
+
+    def test_execution_probe_follows_the_selected_manifest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = root/'games'/'sample'/'acceptance.json'
+            manifest.parent.mkdir(parents=True)
+            self.assertFalse(doctor.needs_execution(root, 'sample'))
+            manifest.write_text('{"requires_execution_callback":true}')
+            with patch('doctor.subprocess.run') as probe:
+                probe.return_value.returncode = 0
+                probe.return_value.stdout = 'OK'
+                doctor.library_check(manifest, execution=doctor.needs_execution(root, 'sample'))
+                self.assertIn('--execution', probe.call_args.args[0])
+            manifest.write_text('{"requires_execution_callback":"false"}')
+            with self.assertRaisesRegex(ValueError, 'boolean'):
+                doctor.needs_execution(root, 'sample')
 
     def test_footage_library_probe_requires_the_audio_tap_exports(self):
         with tempfile.TemporaryDirectory() as d:
@@ -132,7 +159,7 @@ class DoctorTests(unittest.TestCase):
                     patch('doctor.tool', side_effect=found) as tool, \
                     patch('doctor.library_check', return_value=doctor.Check(doctor.ACCEPTANCE, 'library', 'OK', 'exports')) as lib:
                 checks = doctor.collect(game=None, xasm='/custom/assembler')
-                lib.assert_called_once_with(library.resolve())
+                lib.assert_called_once_with(library.resolve(), execution=False)
                 self.assertIn('/custom/assembler', [c.detail for c in checks])
                 self.assertIn('/custom/emulator', [c.detail for c in checks])
                 self.assertEqual(next(c for c in checks if c.name == 'DMG boot ROM').status, 'OK')

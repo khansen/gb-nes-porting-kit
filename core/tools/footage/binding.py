@@ -37,8 +37,11 @@ def load(game, path):
     addresses = {}
     for name, event in events.items():
         pc = event.get('pc') if isinstance(event, dict) and set(event) == {'pc'} else None
-        if type(pc) is not int or not 0x8000 <= pc < 0xfffa:
-            raise SetupError(f'{path}: {name} needs only a CPU pc in PRG space ($8000-$FFF9)')
+        minimum = game.config['events'][name].get('min_pc', 0x8000)
+        if type(minimum) is not int or not 0x8000 <= minimum < 0xfffa:
+            raise SetupError(f'footage.json: invalid min_pc for {name}')
+        if type(pc) is not int or not minimum <= pc < 0xfffa:
+            raise SetupError(f'{path}: {name} needs only a CPU pc in PRG space (${minimum:04X}-$FFF9)')
         addresses[name] = pc
     if len(set(addresses.values())) != len(addresses):
         raise SetupError(f'{path}: event addresses must be distinct')

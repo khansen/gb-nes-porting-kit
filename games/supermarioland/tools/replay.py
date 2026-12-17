@@ -9,11 +9,12 @@ import tempfile
 
 import startup
 from startup import PACK, TOOLS  # also locates the shared host tools
-from fceux_process import run
+from fceux_process import REPLAY_GUARDS, run, verify_replay_guards
 from hardware_interface import digest, load_binding, validate_rom
 from rom_input import rom_path
 from sameboy_input import boot_path, library_path
-from sml_compare import Capture, boxes, challenge, compare
+from sml_compare import Capture, boxes, challenge, check_no_jump, compare
+from check_sameboy import check as check_sameboy
 from sml_observer import record
 
 
@@ -72,7 +73,9 @@ def capture(location, exe, rom, core, pc, case):
         (pc if 'after_entry' in case else 'nil', case.get('frames',452),
          case.get('after_entry',0), array(case['buttons']), array(coords)))
     result = run(exe, rom, PACK / 'tests/replay.lua', location, core=core)
-    if result['trace'] != ['COMPLETE'] or digest(location/'candidate.nes') != digest(rom):
+    trace = result['trace']
+    verify_replay_guards(trace, core)
+    if len(trace) != 2 or trace[1] != 'COMPLETE' or digest(location/'candidate.nes') != digest(rom):
         raise ValueError('incomplete capture or candidate changed')
     save(location / 'closed.json', result)
     if 'after_entry' in case:
@@ -81,7 +84,7 @@ def capture(location, exe, rom, core, pc, case):
 
 
 def inventory(manifest, scope):
-    if manifest['id'] != 'sml-basic/0' or manifest['cores'] != [0, 1]:
+    if manifest['id'] != 'sml-basic/1' or manifest['cores'] != [0, 1]:
         raise ValueError('wrong gate identity or cores')
     if manifest['binding'] != 'sml-replay/0':
         raise ValueError('wrong gate binding')
@@ -99,7 +102,8 @@ def inventory(manifest, scope):
 def complete(records, names):
     expected = [(name, ppu) for name in names for ppu in (0,1)]
     return ([(item['case'],item['core']) for item in records] == expected
-            and all(item['status'] == 'passed' for item in records))
+            and all(item['status'] == 'passed' for item in records)
+            and all(item.get('without_a') == 'passed' for item in records if item['case'] == 'attract-start'))
 
 
 def evaluate(options, directory, report):
@@ -117,10 +121,11 @@ def evaluate(options, directory, report):
     if source.stat().st_size != pack['source']['bytes'] or digest(source) != pack['source']['sha256']:
         raise ValueError('wrong original image')
     lib, boot = library_path(), boot_path()
+    check_sameboy(lib, execution=pc is not None)
     exe = shutil.which(options.fceux)
     if not exe:
         raise ValueError('FCEUX unavailable')
-    paths = [options.binding, rom, source, lib, boot, Path(exe), *PACK.glob('*.json'),
+    paths = [REPLAY_GUARDS, options.binding, rom, source, lib, boot, Path(exe), *PACK.glob('*.json'),
              *PACK.glob('tests/*.lua'), *PACK.glob('tools/*.py'), *TOOLS.glob('*.py')]
     hashes = {str(p.resolve()):digest(p) for p in paths}
     report.update(inputs_sha256=hashes, cases=names, play_update=pc)
@@ -142,6 +147,14 @@ def evaluate(options, directory, report):
             save(original/'closed.json', metrics)
             gb = Capture.load(case, original, False)
             gb.audit(case)
+            if name == 'attract-start':
+                neutral = dict(case, buttons=[edge for edge in case['buttons'] if not edge[2] & 16])
+                control = root/'without-a'/'original'
+                control.mkdir(parents=True)
+                save(control/'closed.json', record(control, lib, boot, source, neutral,
+                                                   boxes(neutral), rules['nes_colors']))
+                still = Capture.load(neutral, control, False)
+                still.audit(neutral)
         for core in (0,1):
             entry = dict(case=name, core=core, status='failed')
             report['results'].append(entry)
@@ -157,6 +170,12 @@ def evaluate(options, directory, report):
                         entry['ownership'] = read(loc/'ownership.json')
                     entry['comparison'] = compare(case,gb,nes)
                     entry['controls'] = challenge(case,gb,nes)
+                    if name == 'attract-start':
+                        control = root/'without-a'/f'ppu{core}'
+                        control.mkdir()
+                        no_a = capture(control, exe, rom, core, pc, neutral)
+                        check_no_jump(neutral, still, no_a)
+                        entry['without_a'] = 'passed'
                 entry['status'] = 'passed'
             except (OSError, ValueError, IndexError) as error:
                 entry['error'] = str(error)

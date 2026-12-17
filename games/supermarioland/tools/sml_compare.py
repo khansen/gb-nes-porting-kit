@@ -66,7 +66,8 @@ class Capture:
             expected = int(play and frame >= self.first)
             require(hits == expected, 'events', frame, f'{hits} instead of {expected}')
             want = advance_mask(case['buttons'], frame-self.first if play else frame)
-            if play and frame < self.first:
+            # Both drivers latch the pad before learning that this sample entered play.
+            if play and frame <= self.first:
                 want = 128 if 420 <= frame <= 422 else 0
             require(mask == want, 'input', frame, f'{mask} instead of {want}')
         end = self.first + case.get('after_entry', 0) if play else case['frames']
@@ -92,6 +93,17 @@ def intervals(images, pattern):
         if value != pattern and start is not None:
             yield start, frame-start
             start = None
+
+
+RESTART_SAMPLES = (940, 950, 958, 964, 978)
+
+
+def check_no_jump(case, gb, nes):
+    # Replay the same Start edges and withhold A on both machines.
+    compare(case, gb, nes)
+    for frame in RESTART_SAMPLES:
+        require(gb.images['air'][frame-1] == gb.images['air'][939],
+                'restart-control', frame, 'original moved without A')
 
 
 def attract(case, gb, nes):
@@ -130,10 +142,12 @@ def attract(case, gb, nes):
                     'terminal', visible, 'last scene incomplete')
         result.append(dict(title=start, dwell=size, level=visible, duration=duration))
     if not cycle:
-        # A jump after the real Start must disturb the empty space over the player.
-        for side in (gb, nes):
-            air = side.images['air']
-            require(air[939] != air[957], 'restart-jump', 958, 'no response after Start')
+        air = gb.images['air']
+        if any(mask & 16 for _, _, mask in case['buttons']):
+            require(air[939] != air[957], 'oracle', 958, 'no original jump after Start')
+        for frame in RESTART_SAMPLES:
+            require(nes.images['air'][frame-1] == air[frame-1],
+                    'restart-jump', frame, 'original jump patch differs')
     return {'scenes': result}
 
 
@@ -176,7 +190,9 @@ def gameplay(case, gb, nes):
             require(expected == actual, 'banner', nes.first+k,
                     f'{actual} PAUSE words instead of {expected}')
     return dict(first=nes.first, polls=len(nes.rows)-nes.first+1, checkpoints=checks,
-                sampled=len(frames))
+                sampled=len(frames),
+                differing_offsets={key: [i for i, (left, right) in enumerate(
+                    zip(gb.images[key], nes.images[key])) if left != right] for key in ('hud', 'world')})
 
 
 def compare(case, gb, nes):
@@ -223,7 +239,9 @@ def challenge(case, gb, nes):
             require(mask == 128, 'setup', f, 'missing Start')
             rows[i] = f, 0, n, owner
             reject('lost Start', Capture(rows, nes.images, 1), 'input', f)
-            alter('air', 957, nes.images['air'][939], 'unresponsive restart', 'restart-jump')
+            still = nes.images['air'][939]
+            alter('air', 957, still, 'unresponsive restart', 'restart-jump')
+            alter('air', 957, bytes([still[0] ^ 1])+still[1:], 'single changed pixel', 'restart-jump')
         else:
             # Replace a whole label run, preserving boundaries and number of runs.
             labels = nes.images['level'].copy()

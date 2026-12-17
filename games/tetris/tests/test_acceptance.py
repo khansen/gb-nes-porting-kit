@@ -32,9 +32,11 @@ class BasicAcceptanceTests(unittest.TestCase):
         cores=[dict(core=n,status='passed') for n in (0,1)]
         if suite=='startup':result['cores']=cores
         else:
+            for row in cores:
+                row['trace'] = [f"GUARDS core={row['core']} frames=12 writes=32 dmas=6", 'COMPLETE']
             names=['movement-'+p for p in acceptance.PIECES]+self.policy['replay_cases'][1:]
             result['cases']=[dict(name=n,cores=copy.deepcopy(cores)) for n in names]
-            result['fault_controls']=[dict(core=c,fault=f,status='caught') for c in (0,1) for f in ('piece','input','presentation')]
+            result['fault_controls']=[dict(core=c,fault=f,status='caught',observed='FAIL replay differs: pixels=1 events=0') for c in (0,1) for f in ('piece','input','presentation')]
         self.write(result)
         return result
 
@@ -51,12 +53,14 @@ class BasicAcceptanceTests(unittest.TestCase):
         self.assertEqual(first['status'],'passed');self.assertEqual(second['status'],'passed')
         self.assertNotEqual(first['directory'],second['directory'])
         self.assertEqual([e['suite'] for e in first['evidence']],['startup','gameplay'])
-        self.assertEqual(first['gate'],'tetris-basic/0')
+        self.assertEqual(first['gate'],'tetris-basic/1')
         def old(a):return json.loads(Path(first['evidence'][0]['path']).read_text())
         self.assertEqual(self.execute(startup=old)['status'],'failed')
 
     def test_missing_duplicate_failed_cases_and_mutations_fail_closed(self):
-        changes=[lambda r:r['cases'].pop(),lambda r:r['cases'].append(r['cases'][0]),
+        changes=[lambda r:r['cases'][0]['cores'][0].pop('trace'),
+            lambda r:r['cases'][0]['cores'][1].update(trace=['GUARDS core=0 frames=1 writes=0 dmas=0']),
+            lambda r:r['cases'].pop(),lambda r:r['cases'].append(r['cases'][0]),
             lambda r:r['cases'][0]['cores'].pop(),lambda r:r['cases'][0]['cores'][0].update(status='skipped'),
             lambda r:r['fault_controls'].pop(),lambda r:r['fault_controls'][0].update(status='missed')]
         for change in changes:
@@ -75,6 +79,17 @@ class BasicAcceptanceTests(unittest.TestCase):
         def change(a):
             r=self.evidence(a,'gameplay');self.rom.write_bytes(self.rom.read_bytes()+b'x');return r
         self.assertEqual(self.execute(gameplay=change)['status'],'failed')
+
+    def test_event_only_failure_does_not_prove_pixel_detection(self):
+        def change(args):
+            r=self.evidence(args,'gameplay')
+            r['fault_controls'][0]['observed']='FAIL replay differs: pixels=0 events=4'
+            self.write(r)
+            return r
+        self.assertEqual(self.execute(gameplay=change)['status'],'failed')
+        self.assertTrue(acceptance.gameplay_pilot.pixel_failure('FAIL initial gameplay anchor differs'))
+        self.assertTrue(acceptance.gameplay_pilot.pixel_failure('FAIL replay differs: pixels=3 events=2'))
+        self.assertFalse(acceptance.gameplay_pilot.pixel_failure('FAIL replay differs: pixels=15'))
 
     def test_on_disk_evidence_cannot_disagree_with_returned_result(self):
         def change(a):

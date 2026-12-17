@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT/'core/tools'))
 from hardware_interface import digest
 from gameplay_interface import load_replay_binding, PIECES
+from fceux_process import verify_replay_guards
 import startup_pilot
 import gameplay_pilot
 
@@ -40,10 +41,13 @@ def verify_evidence(report, parent, suite, policy):
             raise ValueError('gameplay: incomplete or duplicate replay cases')
         for case in report['cases']:
             cores(case['cores'])
+            for row in case['cores']:
+                verify_replay_guards(row.get('trace', []), row['core'])
         faults = report['fault_controls']
         expected = [(core, fault) for core in policy['cores'] for fault in ('piece','input','presentation')]
         if (sorted((f['core'],f['fault']) for f in faults) != sorted(expected)
-                or any(f['status']!='caught' for f in faults)):
+                or any(f['status']!='caught' or not gameplay_pilot.pixel_failure(f.get('observed',''))
+                       for f in faults)):
             raise ValueError('gameplay: incomplete or missed fault controls')
     return {'suite':suite, 'path':str(path), 'sha256':digest(path)}
 
@@ -63,7 +67,8 @@ def execute(args):
     for folder in ('tools','tests'):
         files += sorted(p for p in (ROOT/'games/tetris'/folder).glob('*') if p.is_file())
     inputs = {str(path):digest(path) for path in files}
-    report = dict(schema=1,gate=policy['id'],scope=policy['scope'],status='failed',
+    report = dict(schema=1,command=[sys.executable, *sys.argv],cwd=str(Path.cwd()),
+                  timeout=args.timeout,gate=policy['id'],scope=policy['scope'],status='failed',
                   directory=str(directory),inputs_sha256=inputs,evidence=[],started_unix=time.time())
     children = []
     try:

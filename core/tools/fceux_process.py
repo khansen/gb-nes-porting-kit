@@ -7,9 +7,19 @@ import signal
 import subprocess
 import time
 
+REPLAY_GUARDS = Path(__file__).resolve().parents[1]/'tests/replay_guards.lua'
+
 # FCEUX reports an unexpected Lua error in its log and then idles, so the driver
 # cannot log FAIL itself; the runner stops at once instead of waiting for the limit.
 LUA_ERROR = re.compile(r'Lua thread bombed|\.lua:\d+: ')
+
+
+def verify_replay_guards(trace, core):
+    """Require one complete receipt from the requested PPU core."""
+    receipts = [line for line in trace if line.startswith('GUARDS ')]
+    pattern = rf'GUARDS core={core} frames=[1-9][0-9]* writes=[0-9]+ dmas=[0-9]+'
+    if len(receipts) != 1 or not re.fullmatch(pattern, receipts[0]):
+        raise ValueError('missing or invalid replay guard report')
 
 
 def run(executable, rom, script, directory, core=0, timeout=180, sound_rate=None, env=None, config_entries=None):
@@ -39,7 +49,8 @@ def run(executable, rom, script, directory, core=0, timeout=180, sound_rate=None
         (fceux_config/'fceux.cfg').write_text(''.join(f'{k} = {v}\n' for k, v in config_entries.items()))
     extra = dict(env or {})
     env = dict(os.environ,HOME=str(home),XDG_CONFIG_HOME=str(config),
-               FCEUX_CONFIG_DIR=str(fceux_config),HARNESS_RUN=str(directory))
+               FCEUX_CONFIG_DIR=str(fceux_config),HARNESS_RUN=str(directory),
+               HARNESS_REPLAY_GUARDS=str(REPLAY_GUARDS),HARNESS_CORE=str(core))
     env.setdefault('QT_QPA_PLATFORM','offscreen')
     sound = ['--sound','0']
     if sound_rate:

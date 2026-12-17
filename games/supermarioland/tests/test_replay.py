@@ -7,8 +7,10 @@ import unittest
 from hardware_interface import digest
 from nes_target import header
 from footage.project import Game
+from footage import binding
+from footage.files import SetupError
 from sml_observer import PlayClock, advance_mask
-from sml_compare import Capture, Difference, boxes, challenge, compare
+from sml_compare import Capture, Difference, boxes, challenge, check_no_jump, compare
 import replay
 
 
@@ -75,6 +77,41 @@ class ReplayTests(unittest.TestCase):
                 with self.subTest(patch=patch), self.assertRaises(ValueError):
                     replay.replay_binding(path, pack)
 
+    def test_opening_footage_window(self):
+        game = Game('supermarioland', recipes=PACK/'footage/opening')
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            rom = root/'image.nes'
+            target = game.pack['target']
+            rom.write_bytes(header(target) + bytes(target['prg_bytes']-6)
+                            + (0xe000).to_bytes(2, 'little')*3 + bytes(target['chr_rom_bytes']))
+            path = root/'binding.json'
+            for pc in (0x8000, 0xbfff, 0xc000, 0xdfff, 0xe000, 0xfff9, 0xfffa):
+                replay.save(path, dict(pack=game.name, rom=rom.name, sha256=digest(rom),
+                                       interface='sml-replay/0', events={'play_update': {'pc': pc}}))
+                if 0xc000 <= pc < 0xfffa:
+                    self.assertEqual(binding.load(game, path)[1]['play_update'], pc)
+                else:
+                    with self.assertRaises(SetupError):
+                        binding.load(game, path)
+
+    def test_entry_mask_precedes_first_dispatch(self):
+        case = MANIFEST['cases']['pause-resume']
+        for first in (420, 421, 422, 423, 452, 453):
+            sample = fake_play(case, False)
+            sample.first = first
+            sample.rows = [(f, 128 * (420 <= f <= 422) if f <= first else
+                            advance_mask(case['buttons'], f-first), int(f >= first), 0)
+                           for f in range(1, first + case['after_entry'] + 1)]
+            if first in (420, 453):
+                with self.assertRaisesRegex(Difference, 'entry'):
+                    sample.audit(case)
+            else:
+                sample.audit(case)
+                sample.rows[first-1] = (first, 1, 1, 0)
+                with self.assertRaisesRegex(Difference, 'input'):
+                    sample.audit(case)
+
     def test_pause_and_repeated_wait(self):
         clock = PlayClock()
         # Original CPU observations. A skipped dispatch after a poll can be pause.
@@ -115,6 +152,10 @@ class ReplayTests(unittest.TestCase):
     def test_exact_inventory(self):
         names = replay.inventory(MANIFEST, 'acceptance')
         rows = [dict(case=n,core=c,status='passed') for n in names for c in (0,1)]
+        self.assertFalse(replay.complete(rows,names))
+        for row in rows:
+            if row['case'] == 'attract-start':
+                row['without_a'] = 'passed'
         self.assertTrue(replay.complete(rows,names))
         for broken in [rows[:-1], rows + rows[-1:], rows[:-1]+rows[:1],
                        rows[:-1]+[dict(rows[-1],status='failed')]]:
@@ -143,4 +184,10 @@ class ReplayTests(unittest.TestCase):
         images['air'][957] = bytes([3])*512
         rows = [(f,advance_mask(case['buttons'],f),0,0) for f in range(1,981)]
         sample = Capture(rows,images,1)
-        self.assertEqual(len(challenge(case, sample, sample)), 3)
+        self.assertEqual(len(challenge(case, sample, sample)), 4)
+        no_a = dict(case, buttons=case['buttons'][:-1])
+        rows = [(f,advance_mask(no_a['buttons'],f),0,0) for f in range(1,981)]
+        neutral = Capture(rows, dict(images, air=[bytes(512)]*980), 1)
+        check_no_jump(no_a, neutral, neutral)
+        with self.assertRaisesRegex(Difference, 'restart-jump'):
+            check_no_jump(no_a, neutral, Capture(rows,images,1))

@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -14,10 +15,16 @@ sys.path.insert(0, str(ROOT/'core/tools'))
 from hardware_interface import digest
 from sameboy_input import library_path, boot_path
 from rom_input import rom_path
-from fceux_process import run
+from fceux_process import REPLAY_GUARDS, run, verify_replay_guards
 from gameplay_interface import PIECES, load_replay_binding
 from original_gameplay import OriginalGameplay, record_case, CLEAR_PAUSES
 from startup_pilot import compose
+
+
+def pixel_failure(message):
+    """Require a picture mismatch, even when event counts also diverge."""
+    return (message == 'FAIL initial gameplay anchor differs' or
+            re.fullmatch(r'FAIL replay differs: pixels=[1-9][0-9]* events=[0-9]+', message) is not None)
 
 
 def cases(selected):
@@ -59,7 +66,7 @@ def execute(args):
     bezel_path = ROOT/'assets/template/bezel.json'
     policy_path = ROOT/'games/tetris/startup.json'
     script = ROOT/'games/tetris/tests/gameplay.lua'
-    files = [args.binding.resolve(), rom, original, library, boot, Path(executable),
+    files = [REPLAY_GUARDS, args.binding.resolve(), rom, original, library, boot, Path(executable),
              pack_path, bezel_path, policy_path, script, ROOT/'games/tetris/replay-interface.json',
              *[Path(__file__).parent/name for name in
                ('gameplay_pilot.py', 'gameplay_interface.py', 'original_gameplay.py', 'startup_pilot.py')],
@@ -102,6 +109,7 @@ def execute(args):
                 write_config(target/'config.lua', event, choices, tape, counts, updates)
                 try:
                     result = run(executable, rom, script, target, core, args.timeout)
+                    verify_replay_guards(result['trace'], core)
                     entry['cores'].append({'core':core, 'status':'passed', **result})
                 except ValueError as error:
                     entry['cores'].append({'core':core, 'status':'failed', 'error':str(error),
@@ -125,7 +133,7 @@ def execute(args):
                             record['error'] = 'deliberate fault passed'
                         except ValueError as error:
                             record['observed'] = str(error)
-                            if str(error).startswith(('FAIL initial gameplay anchor differs', 'FAIL replay differs: pixels=')):
+                            if pixel_failure(str(error)):
                                 record['status'] = 'caught'
                         report['fault_controls'].append(record)
         passing = all(c['status']=='passed' for case in report['cases'] for c in case['cores'])

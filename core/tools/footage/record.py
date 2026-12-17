@@ -51,7 +51,7 @@ def capture_inputs(game, binding, need_nes, need_gb):
         found['gb_rom'] = gb_rom
         found['sameboy_lib'], found['sameboy_boot'] = library_path(), boot_path()
         try:
-            check_sameboy(found['sameboy_lib'])
+            check_sameboy(found['sameboy_lib'], execution=game.config.get('requires_execution_callback', False))
         except ValueError as error:
             raise SetupError(str(error)) from None
         check_library(found['sameboy_lib'])

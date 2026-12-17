@@ -41,20 +41,9 @@ leaves setup unverified. The stub has no gameplay event.
 
 Build your own ROM privately. The pack's default build produces only the
 stub. Create [hardware and replay bindings](INTERFACE.md) for your ROM.
-Gameplay, combined acceptance and opening footage need an additional
-SameBoy export that `make doctor` does not check. Verify it before replay.
-
-```sh
-python3 - <<'PY'
-import ctypes, os
-lib = ctypes.CDLL(os.environ['SAMEBOY_LIB'])
-getattr(lib, 'GB_set_execution_callback')
-print('Execution callback available')
-PY
-```
-
-If the symbol is missing, use a [library that exports the C API](../../docs/TESTING.md#sameboy-setup).
-Startup and attract checks work without that export.
+The acceptance doctor checks `GB_set_execution_callback` for gameplay,
+combined acceptance and opening footage. Startup and attract work without
+that export. If it is missing, use a [library that exports the C API](../../docs/TESTING.md#sameboy-setup).
 
 ```sh
 make GAME=supermarioland startup-pilot BINDING=build/hardware.json

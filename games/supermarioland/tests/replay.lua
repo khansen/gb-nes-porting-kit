@@ -5,6 +5,7 @@ local trace = assert(io.open(dir.."trace.log","w"))
 local samples = assert(io.open(dir.."samples.tsv","w"))
 local pixels = assert(io.open(dir.."pixels.bin","wb"))
 local mapper = assert(io.open(dir.."selector.tsv","w"))
+local guard = dofile(assert(os.getenv("HARNESS_REPLAY_GUARDS")))
 local keys = {"right","left","up","down","A","B","select","start"}
 local frame, hits, first = 0, 0, nil
 local invalid = false
@@ -58,6 +59,7 @@ while frame < last do
     hits = 0
     joypad.set(1, pad)
     emu.frameadvance()
+    guard(trace)
     if hits > 0 and not first then
         first = frame
         last = first + cfg.after
@@ -68,5 +70,6 @@ end
 mapper:close()
 samples:close()
 pixels:close()
+trace:write(guard(trace, true),"\n")
 trace:write("COMPLETE\n")
 trace:close()

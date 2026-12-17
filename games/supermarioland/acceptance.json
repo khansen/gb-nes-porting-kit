@@ -1,6 +1,7 @@
 {
   "schema": 1,
-  "id": "sml-basic/0",
+  "requires_execution_callback": true,
+  "id": "sml-basic/1",
   "binding": "sml-replay/0",
   "scope": "Startup, natural attract rotation and interruption, bounded 1-1 movement and pause",
   "cores": [0, 1],

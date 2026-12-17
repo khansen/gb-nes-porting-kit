@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "id": "tetris-basic/0",
+  "id": "tetris-basic/1",
   "binding": "tetris-replay/0",
   "scope": "Startup and bounded Type-A controller replays; not whole-game conformance",
   "cores": [

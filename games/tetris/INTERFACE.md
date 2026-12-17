@@ -8,7 +8,7 @@ to the checked scope, not to an implementation architecture.
 | --- | --- |
 | `hardware/0` | ROM-only startup check |
 | `tetris-replay/0` | Deterministic gameplay replays through two CPU events |
-| `tetris-basic/0` | Acceptance gate combining startup and selected replays |
+| `tetris-basic/1` | Acceptance gate combining startup and selected replays |
 
 ## Candidate binding
 
@@ -65,7 +65,7 @@ match the measured original-CPU interval within the small frame allowance in
 not wall-clock seconds. It does **not** prove that every intermediate transition
 frame is correct. The pilot does not exercise
 menus, gameplay, audio, or attract mode. A passing report means startup coverage
-only; `make GAME=tetris acceptance` combines it with bounded gameplay as `tetris-basic/0`.
+only; `make GAME=tetris acceptance` combines it with bounded gameplay as `tetris-basic/1`.
 
 ## Gameplay replay pilot
 

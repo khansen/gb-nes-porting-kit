@@ -52,7 +52,7 @@ def tool(group, name, executable, hint, *, version=True, flag='--version'):
     return Check(group, name, 'OK', path+(' — '+lines[0] if lines else ''))
 
 
-def library_check(path):
+def library_check(path, *, execution=False):
     if not path.is_file():
         return Check(ACCEPTANCE, 'SameBoy library', 'MISSING',
                      str(path)+'; set SAMEBOY_LIB (docs/TESTING.md)')
@@ -60,7 +60,7 @@ def library_check(path):
     # check, not crash the whole command or hide subsequent diagnostics.
     try:
         result = subprocess.run([sys.executable, str(ROOT/'core/tools/check_sameboy.py'),
-                                 '--library', str(path)], stdin=subprocess.DEVNULL,
+                                 '--library', str(path), *(['--execution'] if execution else [])], stdin=subprocess.DEVNULL,
                                 capture_output=True, text=True, errors='replace', timeout=15)
     except (OSError, subprocess.TimeoutExpired) as error:
         return Check(ACCEPTANCE, 'SameBoy library', 'ERROR', str(error))
@@ -124,6 +124,21 @@ def original_check(root, game):
     return Check(ACCEPTANCE, 'Original ROM', 'OK', str(path)+'; size and SHA-256 verified')
 
 
+def needs_execution(root, game):
+    if not game or not PACK_NAME.fullmatch(game):
+        return False
+    path = root/'games'/game/'acceptance.json'
+    if not path.is_file():
+        return False
+    try:
+        manifest = json.loads(path.read_text())
+    except (OSError, ValueError) as error:
+        raise ValueError(f'Cannot read {path}: {error}') from error
+    if not isinstance(manifest, dict) or type(manifest.get('requires_execution_callback', False)) is not bool:
+        raise ValueError(f'{path}: requires_execution_callback must be a boolean')
+    return manifest.get('requires_execution_callback', False)
+
+
 def collect(root=ROOT, game=None, xasm='xasm'):
     checks = [Check(BUILD, 'Python', 'OK', sys.executable+' — '+platform.python_version())]
     for name, executable, hint in (
@@ -133,7 +148,7 @@ def collect(root=ROOT, game=None, xasm='xasm'):
         checks.append(tool(BUILD, name, executable, hint))
     checks.append(tool(ACCEPTANCE, 'FCEUX', os.environ.get('FCEUX_BIN') or 'fceux',
                        'Set FCEUX_BIN to the tested Lua-enabled build; see docs/TESTING.md.', version=False))
-    checks.append(library_check(library_path()))
+    checks.append(library_check(library_path(), execution=needs_execution(root, game)))
     boot = boot_path()
     try:
         valid_boot = boot.is_file() and boot.stat().st_size > 0

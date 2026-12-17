@@ -6,6 +6,7 @@ local mismatches=assert(io.open(directory..'/mismatches.jsonl','w'))
 local expected=assert(io.open(directory..'/frames.pal','rb'))
 local function log(message) trace:write(message..'\n');trace:flush() end
 local function check(ok,message) if not ok then log('FAIL '..message);error(message) end end
+local guard = dofile(assert(os.getenv("HARNESS_REPLAY_GUARDS")))
 local keys={'right','left','up','down','A','B','select','start'}
 local choices,updates,frame,hookFailure=0,0,0,nil
 memory.registerexec(config.play_update,function() updates=updates+1 end)
@@ -20,7 +21,8 @@ end)
 local function step(mask)
  local buttons={}
  for bit,key in ipairs(keys) do buttons[key]=AND(mask,2^(bit-1))~=0 end
- joypad.set(1,buttons);emu.frameadvance();frame=frame+1
+ joypad.set(1,buttons);emu.frameadvance()
+ guard(trace);frame=frame+1
  check(not hookFailure,hookFailure or '')
 end
 local function compare(data)
@@ -71,6 +73,7 @@ for i,mask in ipairs(config.tape) do
 end
 check(expected:read(1)==nil,'unused expected frames')
 expected:close();mismatches:close()
+log(guard(trace, true))
 log('RESULT frames='..#config.tape..' pixel_failures='..bad..' wrong_pixels='..totalPixels..' event_failures='..eventErrors)
 check(bad==0 and eventErrors==0,'replay differs: pixels='..bad..' events='..eventErrors)
 log('COMPLETE');trace:close();emu.pause()

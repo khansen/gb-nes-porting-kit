@@ -54,8 +54,14 @@
       "observation": "No cartridge-RAM accesses in required runs; source/allocation review supplements observed paths",
       "setup": "Startup, gameplay, scores and endings",
       "interface_needs": [],
-      "status": "not-covered",
-      "public_checks": []
+      "status": "partial",
+      "public_checks": [
+        "games/tetris/tests/startup.lua",
+        "games/tetris/tests/gameplay.lua",
+        "core/tests/replay_guards.lua",
+        "core/tests/test_replay_guards.py"
+      ],
+      "coverage_limit": "Startup and bounded Type-A replay access checks. Scores, endings and other routes remain open."
     },
     {
       "id": "B06",
@@ -210,8 +216,14 @@
       "observation": "PPU writes occur in permitted hardware windows; blank intervals stay within the transition contract",
       "setup": "Loads and dynamic updates on both emulator PPU cores",
       "interface_needs": [],
-      "status": "not-covered",
-      "public_checks": []
+      "status": "partial",
+      "public_checks": [
+        "games/tetris/tests/startup.lua",
+        "games/tetris/tests/gameplay.lua",
+        "core/tests/replay_guards.lua",
+        "core/tests/test_replay_guards.py"
+      ],
+      "coverage_limit": "Startup checks and bounded Type-A PPUDATA and DMA observations. Loading intervals and other register writes remain open."
     },
     {
       "id": "V07",

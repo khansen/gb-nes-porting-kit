@@ -46,7 +46,7 @@
       "id": "A01",
       "category": "behavior",
       "requirement": "Rotate three demos, wrap and allow a real Start",
-      "observation": "Title dwell, ordered labels and terrain crops, return and a changed patch after A. The change does not establish a player-controlled jump.",
+      "observation": "Title dwell, ordered labels and terrain crops, return and five original picture patches with and without A. Individual demo moves remain unchecked.",
       "setup": "attract-cycle and attract-start from power",
       "interface_needs": [],
       "status": "partial",

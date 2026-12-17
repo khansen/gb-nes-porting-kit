@@ -43,9 +43,9 @@ linked test exercises the whole requirement. Semantic review remains required.
 The [startup pilot](INTERFACE.md#startup-pilot) compares complete rendered
 NES frames with original-CPU output. It fills all 2 KiB of internal RAM
 before the reset code runs on each power start and on Reset from the title.
-It assumes no game-specific RAM layout. Only startup checks video-memory
-writes, OAM DMA and cartridge RAM access. A basic pass leaves video safety
-and Reset during gameplay unverified.
+It assumes no game-specific RAM layout. Gameplay replays also run
+the [shared bus checks](../../docs/TESTING.md#replay-hardware-guards).
+Reset during gameplay remains untested.
 
 ## Gameplay experiment
 
@@ -65,7 +65,7 @@ sequence or state.
 ## Basic gate
 
 `make GAME=tetris acceptance` runs startup and the selected gameplay controls on both cores under
-[acceptance.json](acceptance.json). A pass is scoped to `tetris-basic/0`:
+[acceptance.json](acceptance.json). A pass is scoped to `tetris-basic/1`:
 startup and selected Type-A replays.
 Menus/transitions beyond replay setup, attract mode, Type B, scores, endings,
 audio conformance, random distributions and long play are not covered by this
@@ -76,9 +76,9 @@ cases, both PPU cores and deliberate fault controls, and rechecks input
 fingerprints after the suites. Missing, skipped, failed or stale results cannot
 pass. Reports from earlier runs are never reused. Invalid bindings fail before
 emulation; later failures produce a failed aggregate report. There are no
-automatic retries. Save the command, working directory and timeout beside
-the aggregate `result.json`. The child reports record emulator commands
-for successful cases. The aggregate omits its own invocation.
+automatic retries. The aggregate `result.json` records the Python invocation,
+working directory and timeout. The child reports include emulator
+commands for successful cases.
 
 `unpause-lock` remains a strict diagnostic outside the basic gate. Run it with:
 
@@ -105,9 +105,8 @@ its own recording.
 
 For each `movement-T` control on each core, check `fault_controls[].observed`
 in the gameplay `result.json`. Look for a failed initial picture comparison
-or a replay failure with a positive `pixels=` count. The runner also marks
-an event-only failure (`pixels=0`) as `caught`. Such a result leaves the
-pixel check unproven, even if the aggregate passes.
+or a replay failure with a positive `pixels=` count. The runner and aggregate reject
+an event-only failure (`pixels=0`) as evidence for a pixel fault.
 
 The `pixels=` field counts **frames** with differences. For a completed
 replay, the `RESULT` line in `movement-T/ppu*-fault-*/trace.log` gives

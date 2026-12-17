@@ -1,7 +1,7 @@
 # Candidate interface
 
 Use hardware/0 for startup and attract checks. Use sml-replay/0 for bounded
-gameplay and the combined sml-basic/0 gate. The combined gate requires both
+gameplay and the combined `sml-basic/1` gate. The combined gate requires both
 PPU cores and every required case. A hardware-only binding can still run
 startup-pilot.
 
@@ -62,9 +62,9 @@ registers. No symbol file is needed. Use MMC3's fixed $E000–$FFF9 window
 or $C000–$DFFF with PRG mode zero for the entire run. For the latter the
 observer rejects any mode-one selector write, including mirrored writes.
 The PC must belong exclusively to this event. Bus and count checks only
-establish ownership on the observed paths. The [footage loader](../../docs/FOOTAGE.md#commands)
-accepts a wider address range. A successful footage setup alone leaves
-the fixed-bank rule unverified.
+establish ownership on the observed paths. The [opening footage loader](../../docs/FOOTAGE.md#commands)
+also requires $C000–$FFF9. Address validation alone leaves selector
+ownership at $C000–$DFFF unverified. Run the gameplay pilot to check it.
 
 [Combined acceptance](acceptance.json) derives a hardware binding for the
 same candidate. Use the [commands and report paths](README.md) to run

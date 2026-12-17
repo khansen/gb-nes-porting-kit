@@ -222,8 +222,10 @@ with separate groups for:
 
 - Build/host tools: the running Python, Make, Git and XORcyst's `xasm`. Git is
   needed by the host tests even when the source was downloaded as an archive.
-- Acceptance inputs: FCEUX, a loadable SameBoy library with the shared exports,
-  a DMG boot ROM and, when a game is selected, the original ROM's size and hash.
+- Acceptance needs FCEUX, a loadable SameBoy library with the shared exports,
+  a DMG boot ROM and the selected original ROM's size and hash. The doctor
+  also checks `GB_set_execution_callback` when the selected pack sets
+  `requires_execution_callback` in `acceptance.json`.
 - Comparison footage: NumPy, `ffmpeg`, `ffprobe` and `zstd`; see
   [comparison footage](FOOTAGE.md).
 - Optional source-build tools for the SameBoy recipe below: Clang, RGBDS
@@ -252,6 +254,23 @@ suite, and no shipped test runs it. Callers pass the pack target's cartridge
 RAM size ([NES targets](TARGETS.md#checks-and-limits)) and use the game's
 declared hardware contract; internal queue layouts, DMA page choices and
 sprite-layer assignments are not generic requirements.
+
+### Replay hardware guards
+
+For the two NTSC packs without cartridge RAM, [replay_guards.lua](../core/tests/replay_guards.lua)
+observes accesses to $6000–$7FFF, writes to PPUMASK and PPUDATA including
+mirrors, and OAM DMA. With either rendering plane enabled, PPUDATA writes
+must occur in VBlank and DMA must fit there. The estimate reserves 514 CPU
+cycles for DMA and an eight-cycle margin before rendering. The two FCEUX
+PPU cores use different frame callback positions.
+
+A successful replay logs `GUARDS` with its core, frame callback count, PPUDATA writes
+and DMA count. The driver exercises the guard predicates before starting.
+With `FCEUX_BIN` set, `make check` also exercises mirrored writes, DMA
+and cartridge RAM callbacks on a synthetic NROM program on both cores.
+Forced blank permits transfers. These checks leave scroll and mask changes
+available for split screens. They do not validate every PPU register write,
+exercise Reset during play or prove safety outside the recorded paths.
 
 ## SameBoy setup
 
