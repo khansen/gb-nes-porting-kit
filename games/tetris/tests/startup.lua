@@ -11,27 +11,26 @@ local function read(name)
  local data=file:read('*all');file:close();check(#data==256*240,'expected frame size');return data
 end
 local copyright,title=read('copyright'),read('title')
-local frameStart,rendering,failure=0,false,nil
+local clock = dofile(assert(os.getenv("HARNESS_NTSC_VBLANK")))
+local rendering,failure=false,nil
 local resetGuard=false
-local function safeWindow(extra)
- local phase=debugger.getcyclescount()-frameStart-(config.core==0 and 341/3 or 0)
- return phase>=0 and phase+extra<20*341/3-8
-end
-emu.registerbefore(function() frameStart=debugger.getcyclescount() end)
+assert(clock.core == config.core)
+emu.registerbefore(clock.beforeFrame)
 for base=0x2000,0x3ff8,8 do
  memory.registerwrite(base+1,function(_,_,value)
   local nextRendering=AND(value,0x18)~=0
-  if nextRendering and not rendering and not safeWindow(0) then failure='rendering enabled outside vblank' end
+  if nextRendering and not rendering and not clock.fits(clock.phase(),0) then failure='rendering enabled outside vblank' end
   rendering=nextRendering
   if not nextRendering then resetGuard=false end
  end)
  memory.registerwrite(base+7,function()
   if resetGuard then failure='reset initialization did not disable rendering before VRAM write'
-  elseif rendering and not safeWindow(0) then failure='visible VRAM write outside vblank' end
+  elseif rendering and not clock.fits(clock.phase(),0) then failure='visible VRAM write outside vblank' end
  end)
 end
 memory.registerwrite(0x4014,function()
- if rendering and not safeWindow(514) then failure='visible OAM DMA outside vblank' end
+ local cycle=clock.dmaStart()
+ if rendering and not clock.fits(cycle,514) then failure='visible OAM DMA outside vblank' end
 end)
 memory.registerread(0x6000,8192,function() failure='cartridge RAM read' end)
 memory.registerwrite(0x6000,8192,function() failure='cartridge RAM write' end)

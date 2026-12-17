@@ -15,7 +15,7 @@ from hardware_interface import digest, load_binding
 from sameboy_frames import DmgFrames
 from sameboy_input import library_path, boot_path
 from rom_input import rom_path
-from fceux_process import run
+from fceux_process import NTSC_VBLANK, run
 
 
 def compose(source, bezel, viewport, colors):
@@ -80,7 +80,7 @@ def execute(args):
         raise ValueError('FCEUX executable not found: '+args.fceux)
     args.output.mkdir(parents=True,exist_ok=True)
     directory=Path(tempfile.mkdtemp(prefix='startup-',dir=args.output)).resolve()
-    files=[args.binding.resolve(),rom,source,library,boot,Path(executable),pack_path,policy_path,
+    files=[NTSC_VBLANK, args.binding.resolve(),rom,source,library,boot,Path(executable),pack_path,policy_path,
            ROOT/'games/tetris/tests/startup.lua',ROOT/'assets/template/bezel.json',
            Path(__file__),*[ROOT/'core/tools'/name for name in
                             ('check_sameboy.py','hardware_interface.py','nes_target.py','sameboy_frames.py','fceux_process.py','sameboy_input.py','rom_input.py')]]

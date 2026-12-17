@@ -260,9 +260,17 @@ sprite-layer assignments are not generic requirements.
 For the two NTSC packs without cartridge RAM, [replay_guards.lua](../core/tests/replay_guards.lua)
 observes accesses to $6000–$7FFF, writes to PPUMASK and PPUDATA including
 mirrors, and OAM DMA. With either rendering plane enabled, PPUDATA writes
-must occur in VBlank and DMA must fit there. The estimate reserves 514 CPU
-cycles for DMA and an eight-cycle margin before rendering. The two FCEUX
-PPU cores use different frame callback positions.
+must occur in VBlank and DMA must fit there. FCEUX calls the $4014 write
+hook after charging 512 CPU cycles for the transfer. The guard subtracts
+those cycles to estimate the start of DMA, then reserves 514 CPU
+cycles for DMA and an eight-cycle margin before rendering.
+
+Both startup and replay checks use [the NTSC clock](../core/tests/ntsc_vblank.lua).
+It accounts for the different frame callback positions on the two PPU cores.
+If a transfer delays the callback, the clock uses the preceding frame to
+bound the delay and shortens the remaining window. Without a reliable
+preceding timestamp it reserves the full 512 cycles. This estimate can
+reject transfers close to the deadline.
 
 Load the guard before registering driver hooks. FCEUX keeps one callback
 per address and access type. The guard rejects later registrations or

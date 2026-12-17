@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT/'core/tools'))
 from hardware_interface import digest
 from sameboy_input import library_path, boot_path
 from rom_input import rom_path
-from fceux_process import REPLAY_GUARDS, run, verify_replay_guards
+from fceux_process import NTSC_VBLANK, REPLAY_GUARDS, run, verify_replay_guards
 from gameplay_interface import PIECES, load_replay_binding
 from original_gameplay import OriginalGameplay, record_case, CLEAR_PAUSES
 from startup_pilot import compose
@@ -66,7 +66,7 @@ def execute(args):
     bezel_path = ROOT/'assets/template/bezel.json'
     policy_path = ROOT/'games/tetris/startup.json'
     script = ROOT/'games/tetris/tests/gameplay.lua'
-    files = [REPLAY_GUARDS, args.binding.resolve(), rom, original, library, boot, Path(executable),
+    files = [NTSC_VBLANK, REPLAY_GUARDS, args.binding.resolve(), rom, original, library, boot, Path(executable),
              pack_path, bezel_path, policy_path, script, ROOT/'games/tetris/replay-interface.json',
              *[Path(__file__).parent/name for name in
                ('gameplay_pilot.py', 'gameplay_interface.py', 'original_gameplay.py', 'startup_pilot.py')],

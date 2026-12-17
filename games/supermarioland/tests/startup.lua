@@ -17,15 +17,9 @@ local expected = file:read("*all")
 file:close()
 requireTrue(#expected == 256*240, "invalid title picture")
 
--- The old PPU's frame callback precedes the reference interval by one line.
-local origin = 0
-emu.registerbefore(function() origin = debugger.getcyclescount() end)
-local function phase()
-    return debugger.getcyclescount() - origin - (core == 0 and 341/3 or 0)
-end
-local function inBlank(cycle, cost)
-    return cycle >= 0 and cycle + cost < 20*341/3 - 8
-end
+local clock = dofile(assert(os.getenv("HARNESS_NTSC_VBLANK")))
+assert(clock.core == core)
+emu.registerbefore(clock.beforeFrame)
 
 local watch
 local function fault(reason)
@@ -33,7 +27,7 @@ local function fault(reason)
 end
 local function setMask(_, _, value)
     local on = AND(value, 0x18) ~= 0
-    if on and not watch.on and not inBlank(phase(), 0) then fault("render enable outside VBlank") end
+    if on and not watch.on and not clock.fits(clock.phase(), 0) then fault("render enable outside VBlank") end
     watch.on = on
 end
 local function writeData(cycle)
@@ -41,25 +35,25 @@ local function writeData(cycle)
         fault("missing rendering disable before VRAM")
     elseif not watch.on and watch.irq ~= false then
         fault("missing MMC3 IRQ disable before VRAM")
-    elseif watch.on and not inBlank(cycle, 0) then
+    elseif watch.on and not clock.fits(cycle, 0) then
         fault("visible VRAM write")
     end
     watch.writes = watch.writes + 1
 end
 local function dma(cycle)
-    if watch.on ~= false and not inBlank(cycle, 514) then fault("unsafe OAM DMA") end
+    if watch.on ~= false and not clock.fits(cycle, 514) then fault("unsafe OAM DMA") end
     watch.dma = watch.dma + 1
 end
 local function cartRead() fault("cartridge RAM read") end
 local function cartWrite() fault("cartridge RAM write") end
 for base = 0x2000, 0x3ff8, 8 do
     memory.registerwrite(base+1, setMask)
-    memory.registerwrite(base+7, function() writeData(phase()) end)
+    memory.registerwrite(base+7, function() writeData(clock.phase()) end)
 end
 memory.registerwrite(0xe000, 0x2000, function(address)
     watch.irq = address % 2 == 1
 end)
-memory.registerwrite(0x4014, function() dma(phase()) end)
+memory.registerwrite(0x4014, function() dma(clock.dmaStart()) end)
 memory.registerread(0x6000, 0x2000, cartRead)
 memory.registerwrite(0x6000, 0x2000, cartWrite)
 

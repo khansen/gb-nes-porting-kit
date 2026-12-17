@@ -9,7 +9,7 @@ import tempfile
 
 import startup
 from startup import PACK, TOOLS  # also locates the shared host tools
-from fceux_process import REPLAY_GUARDS, run, verify_replay_guards
+from fceux_process import NTSC_VBLANK, REPLAY_GUARDS, run, verify_replay_guards
 from hardware_interface import digest, load_binding, validate_rom
 from rom_input import rom_path
 from sameboy_input import boot_path, library_path
@@ -125,7 +125,7 @@ def evaluate(options, directory, report):
     exe = shutil.which(options.fceux)
     if not exe:
         raise ValueError('FCEUX unavailable')
-    paths = [REPLAY_GUARDS, options.binding, rom, source, lib, boot, Path(exe), *PACK.glob('*.json'),
+    paths = [NTSC_VBLANK, REPLAY_GUARDS, options.binding, rom, source, lib, boot, Path(exe), *PACK.glob('*.json'),
              *PACK.glob('tests/*.lua'), *PACK.glob('tools/*.py'), *TOOLS.glob('*.py')]
     hashes = {str(p.resolve()):digest(p) for p in paths}
     report.update(inputs_sha256=hashes, cases=names, play_update=pc)

@@ -11,7 +11,7 @@ import tempfile
 PACK = Path(__file__).resolve().parents[1]
 TOOLS = PACK.parents[1] / "core/tools"
 sys.path.insert(0, str(TOOLS))
-from fceux_process import run
+from fceux_process import NTSC_VBLANK, run
 from hardware_interface import digest, load_binding
 from rom_input import rom_path
 from sameboy_frames import DmgFrames
@@ -104,7 +104,7 @@ def evaluate(options):
     executable = shutil.which(options.fceux)
     if executable is None:
         raise ValueError("FCEUX executable not found")
-    paths = [pack_file, checkpoints, options.binding, candidate, original, library, boot,
+    paths = [NTSC_VBLANK, pack_file, checkpoints, options.binding, candidate, original, library, boot,
              Path(executable), Path(__file__), PACK / "tests/startup.lua"]
     paths.extend(TOOLS / (name + ".py") for name in (
         "fceux_process", "sameboy_frames", "sameboy_input", "rom_input",

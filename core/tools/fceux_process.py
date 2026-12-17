@@ -7,6 +7,7 @@ import signal
 import subprocess
 import time
 
+NTSC_VBLANK = Path(__file__).resolve().parents[1]/'tests/ntsc_vblank.lua'
 REPLAY_GUARDS = Path(__file__).resolve().parents[1]/'tests/replay_guards.lua'
 
 # FCEUX reports an unexpected Lua error in its log and then idles, so the driver
@@ -50,7 +51,8 @@ def run(executable, rom, script, directory, core=0, timeout=180, sound_rate=None
     extra = dict(env or {})
     env = dict(os.environ,HOME=str(home),XDG_CONFIG_HOME=str(config),
                FCEUX_CONFIG_DIR=str(fceux_config),HARNESS_RUN=str(directory),
-               HARNESS_REPLAY_GUARDS=str(REPLAY_GUARDS),HARNESS_CORE=str(core))
+               HARNESS_REPLAY_GUARDS=str(REPLAY_GUARDS),
+               HARNESS_NTSC_VBLANK=str(NTSC_VBLANK),HARNESS_CORE=str(core))
     env.setdefault('QT_QPA_PLATFORM','offscreen')
     sound = ['--sound','0']
     if sound_rate:
