@@ -93,6 +93,47 @@ input, missed or duplicate entries, bank ownership and repeated samples.
 The [map](requirements.json) distinguishes covered paths from the backlog.
 Long shooter runs are outside the gate. No award or clock value is forced.
 
+## Manual quest checks
+
+Compare [E02](REQUIREMENTS.md#e02--second-quest-and-level-select) on
+the original and candidate. Clear the game twice from power in one
+session. Save a state at each title before a demo starts to repeat trials.
+
+1. Compare 1-1 before and after the first clear. Record the cursor, jump
+   over the first Chibibo and check both sides of the first pipe. Compare
+   when each enemy appears and when it can hit Mario.
+2. After two clears, hold A, release it and tap through a complete cycle.
+   Check 1-3 to 2-1 and 4-3 to 1-1. Start a platform level and a shooter
+   such as 2-3 separately. Verify the scene and controls as well as the label.
+3. Select a level other than 1-1. Let one demo finish and interrupt the
+   next with Start. Check the cursor and selection on both returns.
+   Release Start and press it again to check which game begins.
+4. After each clear, score at least 100,000 points and lose the last life
+   past 1-1. Save the returning title. With level select, advance the
+   choice with A. Compare Start on each row, using Select to switch.
+   Record the actual level and difficulty.
+5. Compare tapping A+B+Select+Start at the title, holding it into play
+   and pressing it during play. Release all buttons between trials.
+   Check the cursor, response to A and opening enemies against a fresh boot.
+
+## Manual terrain checks
+
+Compare [terrain changes](PORTING_GUIDE.md#choose-how-to-store-terrain-for-collision-checks)
+at the same landmarks on the original and candidate.
+
+- **Shared blocks.** In 3-1, look for two rows of six coins, each above
+  blocks before a pipe. Collect the leftmost coin in the first row.
+  The second row should still have all six.
+- **Slot reuse.** The rightmost coin in the middle row of the next
+  three-by-three group is 64 tile columns from that first coin, at the
+  same height. In the example window they share a bit. Check that the
+  later coin appears and pays out once.
+- **Reloads.** Compare a changed block before and after a pipe trip.
+  Repeat across a checkpoint restart. Record what the original retains.
+- **Contact.** Break a brick and pass through the gap. Hit a question
+  block twice and land on it. Compare the first changed picture, solidity
+  and reward count. Repeat while scrolling to catch a late redraw.
+
 ## Footage
 
 Use the [shared capture workflow](../../docs/FOOTAGE.md). Keep separate

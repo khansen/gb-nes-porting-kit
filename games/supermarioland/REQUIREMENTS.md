@@ -91,3 +91,27 @@ in the [coverage map](requirements.json). A startup or bounded replay pass
 makes no claim about unexercised scenes, complete playthroughs, exact sound
 or console behaviour. Report raw timing and outcome differences alongside
 any controlled comparisons.
+
+### E02 · Second quest and level select
+
+On the [Rev 1 original](pack.json) the title cursor starts as a mushroom.
+Clear the game, wait for THE END to settle and press a button. Mario's
+head replaces the mushroom. START now begins the **second quest** (expert
+mode). The same twelve levels have extra enemies and obstacles. In 1-1 a
+second Chibibo follows shortly after the first, just beyond the first pipe.
+
+Clear the game again without resetting. **Level select** appears beside
+START at 1-1. Each fresh A press advances one level, with no repeat on
+hold. The order runs 1-1, 1-2, 1-3, 2-1 and so on through 4-3, then wraps
+to 1-1. Press Start to play the displayed level in expert mode. A third
+clear keeps both unlocks and returns the selection to 1-1.
+
+| Event | Effect on progress |
+|---|---|
+| Game Over after one clear | With a credit, the cursor defaults to CONTINUE, which resumes the lost level. START begins at 1-1 and discards unused credits. Both keep expert mode. |
+| Game Over with level select | The selector shows the lost level. CONTINUE is hidden. With a credit, Select still moves the cursor to the blank row. Start there resumes the lost level even if A changed the displayed choice. |
+| Demonstration | Demos use normal difficulty. Finishing one or interrupting it with Start restores the unlocks. The selector, if available, now shows the demo's level. |
+| Soft reset or power cycle | A+B+Select+Start during play clears both unlocks, as does power cycling. A tap at the title can start a game. Holding the chord into play resets it. |
+
+E02 remains `not-covered` in the [coverage map](requirements.json).
+The [manual checks](TESTING.md#manual-quest-checks) are outside acceptance.

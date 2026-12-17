@@ -52,26 +52,67 @@ and measure its position in each view independently. Compare the common
 field separately from the stationary status bar and inspect both exposed
 edges. If the landmark is absent or ambiguous, report the gap.
 
+### Allow for expert placements
+
+Track [quest progress](REQUIREMENTS.md#e02--second-quest-and-level-select)
+separately from the current difficulty so a normal demo can run during
+an expert session. The continue destination can also differ from the
+level displayed on the title.
+
+One option is to flag expert-only entries in a shared placement list.
+Filter them before allocating slots and preserve the order of simultaneous
+arrivals. The wider field can reveal the second Chibibo in 1-1 before
+it would move on the Game Boy. Activating it early can change the first
+contact or take a slot needed by another enemy or projectile.
+
 ## Choose how to store terrain for collision checks
 
-The original can read live tiles from video memory during horizontal
-blanking. On the NES, reading the scrolling map through the PPU while
-rendering can disturb the display. Give collision checks a CPU-readable
-view of the current terrain. Track collected coins and changed blocks by
-location even when several locations share the same map data. Scrolling
-needs successive columns. Pipe exits and restarts can need a distant tile
-immediately.
+The Game Boy can read the current tile from video memory during horizontal
+blanking. On the NES the CPU accesses the nametable through the PPU.
+Setting its address and reading during rendering can disturb the scroll.
+Keep terrain available to the CPU for collision checks. The NES has 2 KiB
+of internal RAM and [this cartridge](pack.json) adds no work RAM.
+
+### Compare map representations
+
+Scrolling needs successive columns. Pipe exits and checkpoint restarts
+can require a distant tile immediately.
 
 | Level representation | Benefit | Cost |
 |---|---|---|
-| Store shared blocks uncompressed in ROM | Simple lookups and predictable CPU cost | Each distinct 20×16 block costs 320 bytes at one byte per tile, leaving less of the 256 KiB PRG-ROM for code and other data. |
+| Store shared blocks uncompressed in PRG-ROM | Simple lookups and predictable CPU cost | Each distinct 20×16 block costs 320 bytes at one byte per tile, leaving less of the 256 KiB PRG-ROM for code and other data. |
 | Keep column run-length encoding like the original | Compact sequential reads with little scratch RAM | Seeking and decoding take variable time. A column index uses extra ROM. |
-| Cache decoded columns | Repeated collision probes are cheap | A 32×16 window at one byte per tile costs 512 bytes of RAM. A shorter cache needs more refills. |
+| Cache decoded columns | Repeated probes are cheap and each cell can hold its current tile | A 32×16 window at one byte per tile costs 512 bytes of RAM. A shorter cache needs more refills. |
 
-Count the decoder and index in the ROM budget. Measure working RAM and
-the cost of the busiest scrolling update. Collect a coin in one copy of a
-shared block and check the other. Repeat after a pipe trip or reload to
-test which changes persist.
+### Track changes with a bit mask
+
+One option is to keep immutable tiles and item placements in PRG-ROM
+and store one changed bit per map cell in RAM. If the bit is clear,
+use the original tile. If set, derive the replacement from the tile and
+its item data. A collected coin or broken ordinary brick leaves space.
+A spent question block stays solid. A brick that held an item can also
+leave a used block.
+
+A 64-column by 16-row window contains 1,024 cells. A byte per cell costs
+1,024 bytes. A bit per cell costs **128 bytes**, two per column. In a
+circular window, the world column modulo 64 selects the byte pair and
+the row selects the bit. When column 64 replaces column 0, clear both
+bytes before loading the new column. Preserve them on a redraw. Key
+changes by position so two copies of a shared map block stay independent.
+
+A bit mask still requires a base tile lookup on each probe. A sparse
+list of changed positions may use less RAM for rare changes but needs a
+search and an overflow policy. For more than two states, use extra bits,
+a separate counter or explicit tile values in a decoded cache.
+
+Check which changes survive backtracking, pipe trips and checkpoint
+restarts on the original. Save any persistent changes by level, room and
+position before reusing their slots. Restore them on reload. Use the same
+resolved tile for collision and drawing, allowing for the delay until the
+next PPU update.
+
+Budget ROM for the decoder and index. Measure working RAM and the busiest
+scrolling update. [Test changes during play](TESTING.md#manual-terrain-checks).
 
 ## Decide which clocks matter
 
@@ -106,8 +147,7 @@ to describe any differences beyond the bounded opening.
 4. **Separate input sources.** Let the demonstration supply movement.
    Keep physical Start available to interrupt it and use a fresh edge for
    the subsequent game. Run the attract pilot without a CPU binding.
-   Separately, compare tapping A+B+Select+Start at the title with holding
-   it into play. Check the screen and first accepted input after release.
+   Check the [reset chord](TESTING.md#manual-quest-checks) separately.
 5. **Declare the [play event](INTERFACE.md#replay-binding).** Start with
    a fixed entry common to play and pause. Check the count around a pause
    before diagnosing a movement difference. Compare effects on the next
