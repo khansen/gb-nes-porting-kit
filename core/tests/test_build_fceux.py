@@ -1,4 +1,5 @@
 """The FCEUX build script pins upstream, applies each kit patch once and refuses other changes."""
+import io
 import os
 from pathlib import Path
 import re
@@ -35,8 +36,9 @@ class PatchSetTests(unittest.TestCase):
 
     def test_missing_git_is_a_clear_error(self):
         with patch('build_fceux.shutil.which', return_value=None), \
-                patch('sys.stderr', new_callable=lambda: open(os.devnull, 'w')):
+                patch('sys.stderr', new_callable=io.StringIO) as stderr:
             self.assertEqual(build_fceux.main([]), 2)
+            self.assertIn('Git is not on PATH', stderr.getvalue())
 
     def test_configure_command_carries_the_tested_options(self):
         command = build_fceux.configure_command('cmake', Path('/s'), Path('/b'), '/opt/homebrew')

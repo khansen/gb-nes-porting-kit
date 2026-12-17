@@ -157,6 +157,18 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(cut_frames(early, 'nes', {'copyright': 3}), (1, 93))   # starts at power-on at the earliest
         self.assertEqual(cut_frames(early, 'gb', {'copyright': 99}), (94, 189))
 
+    def test_execution_callback_requires_a_boolean_when_present(self):
+        for flag in (True, False, None, 0, 1, 'false', [], {}):
+            with self.subTest(flag=flag), tempfile.TemporaryDirectory() as other:
+                root = Path(other)
+                write_recipes(root, dict(CONFIG, requires_execution_callback=flag))
+                if type(flag) is bool:
+                    game = Game('demo', root, pack=root / 'pack.json')
+                    self.assertIs(game.config['requires_execution_callback'], flag)
+                else:
+                    with self.assertRaisesRegex(SetupError, 'requires_execution_callback must be a boolean'):
+                        Game('demo', root, pack=root / 'pack.json')
+
     def test_invalid_configuration_is_rejected(self):
         for change in ({'nes_colors': [1, 1, 2, 3]}, {'events': {'x': {'nes': 'poke'}}},
                        {'compare': {'missing': 'all'}}, {'gameplay_start': {'event': 'nope'}}):

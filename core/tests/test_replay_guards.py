@@ -1,16 +1,21 @@
 """Exercise the bus callbacks on a small synthetic NROM program."""
 import os
 from pathlib import Path
+import re
 import tempfile
 import unittest
 
-from fceux_process import run
+from fceux_process import run, verify_replay_guards
 from nes_target import header
 
 
 DRIVER = """
 local trace = assert(io.open(os.getenv("HARNESS_RUN").."/trace.log","w"))
 local guard = dofile(assert(os.getenv("HARNESS_REPLAY_GUARDS")))
+-- Other addresses and read hooks on write-only observations remain available.
+memory.registerwrite(0x8000, 0x2000, function() end)
+memory.registerread(0x2007, function() end)
+memory.registerwrite(0x10000, -1, nil)
 emu.speedmode("maximum")
 for frame=1,8 do
     emu.frameadvance()
@@ -36,8 +41,41 @@ def program(action):
     return header(target) + code.ljust(32762, b'\xea') + b'\x00\x80'*3 + bytes(8192)
 
 
+class GuardReceiptTests(unittest.TestCase):
+    def test_power_replay_requires_clock_and_video_activity(self):
+        line = 'GUARDS core=0 frames=7 writes=1 dmas=0'
+        verify_replay_guards([line], 0)
+        for trace in ([], [line, line], [line.replace('writes=1', 'writes=0')],
+                      [line.replace('frames=7', 'frames=0')], [line.replace('core=0', 'core=1')]):
+            with self.subTest(trace=trace), self.assertRaisesRegex(ValueError, 'guard report'):
+                verify_replay_guards(trace, 0)
+
+
 @unittest.skipUnless(os.environ.get('FCEUX_BIN'), 'set FCEUX_BIN to a kit-built FCEUX')
 class ReplayGuardTests(unittest.TestCase):
+    def test_driver_cannot_replace_guard_callbacks(self):
+        for core in (0, 1):
+            for hook, reason in (
+                    ('memory.registerwrite(0x4014, function() end)', 'conflicting write hook at $4014'),
+                    ('memory.register(0x3fff, nil)', 'conflicting write hook at $3FFF'),
+                    ('memory.registerwrite(0x2000, 2, nil)', 'conflicting write hook at $2001'),
+                    ('memory.registerread(0x8000, -1, nil)', 'conflicting read hook at $7FFF'),
+                    ('memory.registerwrite(0x5fff, 2, nil)', 'conflicting write hook at $6000'),
+                    ('memory.register(0x4014 + 0.125, nil)', 'invalid CPU hook range'),
+                    ('memory.registerwrite(0x4015, -1.125, nil)', 'invalid CPU hook range'),
+                    ('memory.registerread(0x100006000, nil)', 'invalid CPU hook range'),
+                    ('memory.registerwrite(0xffff, 2, nil)', 'invalid CPU hook range'),
+                    ('memory.registerread(0, -1, nil)', 'invalid CPU hook range'),
+                    ('emu.registerbefore(nil)', 'conflicting frame hook'),
+                    ('FCEU.registerbefore(nil)', 'conflicting frame hook')):
+                with self.subTest(core=core, hook=hook), tempfile.TemporaryDirectory() as temp:
+                    root = Path(temp)
+                    script, rom = root/'collision.lua', root/'bus.nes'
+                    script.write_text(DRIVER.replace('    guard(trace)', '    '+hook+'\n    guard(trace)'))
+                    rom.write_bytes(program('ea'))
+                    with self.assertRaisesRegex(ValueError, 'FAIL replay guard at frame [0-9]+: '+re.escape(reason)):
+                        run(os.environ['FCEUX_BIN'], rom, script, root, core, timeout=20)
+
     def test_controls_and_violations_on_both_cores(self):
         for core in (0, 1):
             for instruction, reason in (('ea', None), ('ad0060', 'cartridge RAM read'),

@@ -60,6 +60,35 @@ memory.registerwrite(0x4014, function() dma(phase()) end)
 memory.registerread(0x6000, 8192, readCart)
 memory.registerwrite(0x6000, 8192, writeCart)
 
+-- FCEUX keeps one callback per address and access type. Protect our
+-- registrations against later driver hooks, including clears and ranges.
+local function protect(register, write)
+    return function(address, sizeOrCallback, ...)
+        local first, size = tonumber(address), tonumber(sizeOrCallback) or 1
+        -- Validate before FCEUX converts the arguments to native integers.
+        -- Negative sizes describe the bytes immediately below the address.
+        if not first or first % 1 ~= 0 or size % 1 ~= 0 or first < 0 or first > 0x10000
+                or first + size < 0 or first + size > 0x10000 then
+            fault("invalid CPU hook range")
+            return
+        end
+        if size < 0 then first, size = first + size, -size end
+        for addr = first, first + size - 1 do
+            local ppu = addr >= 0x2000 and addr < 0x4000 and (addr % 8 == 1 or addr % 8 == 7)
+            if (addr >= 0x6000 and addr < 0x8000) or (write and (ppu or addr == 0x4014)) then
+                fault(string.format("conflicting %s hook at $%04X", write and "write" or "read", addr))
+                return
+            end
+        end
+        return register(address, sizeOrCallback, ...)
+    end
+end
+memory.registerread = protect(memory.registerread, false)
+memory.registerwrite = protect(memory.registerwrite, true)
+memory.register = memory.registerwrite
+emu.registerbefore = function() fault("conflicting frame hook") end
+FCEU.registerbefore = emu.registerbefore
+
 return function(trace, finish)
     if failure then
         trace:write("FAIL replay guard at frame ",frames,": ",failure,"\n")

@@ -17,7 +17,7 @@ LUA_ERROR = re.compile(r'Lua thread bombed|\.lua:\d+: ')
 def verify_replay_guards(trace, core):
     """Require one complete receipt from the requested PPU core."""
     receipts = [line for line in trace if line.startswith('GUARDS ')]
-    pattern = rf'GUARDS core={core} frames=[1-9][0-9]* writes=[0-9]+ dmas=[0-9]+'
+    pattern = rf'GUARDS core={core} frames=[1-9][0-9]* writes=[1-9][0-9]* dmas=[0-9]+'
     if len(receipts) != 1 or not re.fullmatch(pattern, receipts[0]):
         raise ValueError('missing or invalid replay guard report')
 

@@ -59,7 +59,8 @@ class BasicAcceptanceTests(unittest.TestCase):
 
     def test_missing_duplicate_failed_cases_and_mutations_fail_closed(self):
         changes=[lambda r:r['cases'][0]['cores'][0].pop('trace'),
-            lambda r:r['cases'][0]['cores'][1].update(trace=['GUARDS core=0 frames=1 writes=0 dmas=0']),
+            lambda r:r['cases'][0]['cores'][1].update(trace=['GUARDS core=0 frames=1 writes=1 dmas=1']),
+            lambda r:r['cases'][0]['cores'][0].update(trace=['GUARDS core=0 frames=1 writes=0 dmas=0']),
             lambda r:r['cases'].pop(),lambda r:r['cases'].append(r['cases'][0]),
             lambda r:r['cases'][0]['cores'].pop(),lambda r:r['cases'][0]['cores'][0].update(status='skipped'),
             lambda r:r['fault_controls'].pop(),lambda r:r['fault_controls'][0].update(status='missed')]

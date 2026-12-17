@@ -264,10 +264,20 @@ must occur in VBlank and DMA must fit there. The estimate reserves 514 CPU
 cycles for DMA and an eight-cycle margin before rendering. The two FCEUX
 PPU cores use different frame callback positions.
 
-A successful replay logs `GUARDS` with its core, frame callback count, PPUDATA writes
-and DMA count. The driver exercises the guard predicates before starting.
-With `FCEUX_BIN` set, `make check` also exercises mirrored writes, DMA
-and cartridge RAM callbacks on a synthetic NROM program on both cores.
+Load the guard before registering driver hooks. FCEUX keeps one callback
+per address and access type. The guard rejects later registrations or
+clears that overlap its observations, including ranges and aliases. It
+also reserves the before-frame callback. Use integer addresses and
+lengths within the CPU address space. Register other observations
+through the functions available after the guard loads.
+
+A successful replay logs `GUARDS` with its core, frame callback count,
+PPUDATA writes and DMA count. Replays from power must observe at least
+one frame callback and one PPUDATA write. A game can update OAM without
+DMA. With `FCEUX_BIN` set, `make check` exercises mirrored writes, DMA,
+cartridge RAM and conflicting hooks on a synthetic NROM program on both
+cores.
+
 Forced blank permits transfers. These checks leave scroll and mask changes
 available for split screens. They do not validate every PPU register write,
 exercise Reset during play or prove safety outside the recorded paths.

@@ -43,6 +43,8 @@ class Game:
     def _validate_config(self):
         c = self.config
         require(c.get('schema') == 1, 'footage.json: unsupported schema')
+        require(type(c.get('requires_execution_callback', False)) is bool,
+                'footage.json: requires_execution_callback must be a boolean')
         colors = c.get('nes_colors')
         require(isinstance(colors, list) and len(colors) == 4 and len(set(colors)) == 4
                 and all(type(x) is int and 0 <= x < 64 for x in colors),

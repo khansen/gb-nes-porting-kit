@@ -77,7 +77,7 @@ A recipe folder holds `footage.json`, `sessions/` and `clips.json`.
 | `nes_colors` | NES palette index for each Game Boy shade, lightest first |
 | `events` | Replay events, each with its NES action: `count`, or `replace_a` with `values` naming the session list that supplies CPU A |
 | `events.<name>.min_pc` | Optional inclusive lower bound for the event's CPU address. Defaults to $8000. The upper bound is $FFF9. Checking the range alone cannot establish bank ownership. |
-| `requires_execution_callback` | Set to `true` if the original driver needs SameBoy's `GB_set_execution_callback` export. |
+| `requires_execution_callback` | Optional boolean, default `false`. Set to `true` if the original driver needs SameBoy's `GB_set_execution_callback` export. |
 | `gameplay_start` | An event anchor, for example `{"event": "play_update", "occurrence": 1, "plus": 6}` |
 | `compare` | Per event: `all` (counts agree on every frame from gameplay start) or `until_original_stops` (up to the original's last occurrence) |
 | `gb_driver` | Optional `module:Class` that plays the original ROM with the same events, looked up in the recipe folder first, then in the pack's `tools/`. Without it, the original gets controller input only. |

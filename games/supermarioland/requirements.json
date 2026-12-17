@@ -20,13 +20,16 @@
       "id": "H01",
       "category": "hardware",
       "requirement": "Initialize video safely on each start",
-      "observation": "Hardware bus, DMA window, verified corruption and fresh rendering",
-      "setup": "Two power patterns and Reset per core",
+      "observation": "Startup verifies deliberate corruption and fresh rendering. Attract and gameplay also check PPUDATA and OAM DMA timing and reject cartridge RAM accesses.",
+      "setup": "Two power patterns and title Reset per core, plus bounded attract and 1-1 replays from power",
       "interface_needs": [],
       "status": "covered",
       "public_checks": [
         "games/supermarioland/tests/startup.lua",
-        "games/supermarioland/tests/test_startup.py"
+        "games/supermarioland/tests/test_startup.py",
+        "games/supermarioland/tests/replay.lua",
+        "core/tests/replay_guards.lua",
+        "core/tests/test_replay_guards.py"
       ]
     },
     {
