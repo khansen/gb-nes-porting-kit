@@ -58,9 +58,13 @@ class GameSelectionTests(unittest.TestCase):
         import shlex
         self.assertIn('Select a game with GAME=<name>', self.make('footage').stderr)
         def command(*args):
-            result = self.make('-n', 'footage', 'GAME=example', *args)
+            # Exercise the directory messages that recursive GNU Make can emit.
+            result = self.make('-n', '--print-directory', 'footage', 'GAME=example', *args)
             self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-            return shlex.split(result.stdout.replace('\\\n', ' '))   # join the recipe's continuation lines
+            output = result.stdout.replace('\\\n', ' ')
+            recipes = [line for line in output.splitlines() if 'core/tools/footage/record.py' in line]
+            self.assertEqual(len(recipes), 1, result.stdout)
+            return shlex.split(recipes[0])
         args = command('BINDING=build/candidate.json', 'GB_ROM=/roms/original game.gb', 'FOOTAGE=check boot')
         self.assertIn('GB_ROM=/roms/original game.gb', args)
         self.assertEqual(args[args.index('--game')+1], 'example')
