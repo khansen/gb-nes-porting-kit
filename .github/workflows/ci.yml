@@ -26,8 +26,8 @@ jobs:
       run:
         shell: bash
     env:
-      XORCYST_VERSION: '2.1.0'
-      XORCYST_SHA256: 5a5c4ab6f7a25e729c0c4c552899b3d46a3a779fe85f23f677fc269b03c5c2aa
+      XORCYST_VERSION: '2.1.1'
+      XORCYST_SHA256: 7c3677b8ccd63e75162eafe171dc443ac7baecd3ef20ce151ab80abcf00c9c93
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
